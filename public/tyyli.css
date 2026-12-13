@@ -1,8 +1,21 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #2b2a27; color: #222; }
-#liittyminen { display: flex; align-items: center; justify-content: center; height: 100%;
-  background: url(kartta.jpg) center/cover; }
-#liitylomake { background: #fffdf7ee; padding: 2rem; border-radius: 12px; max-width: 380px; display: grid; gap: .8rem; box-shadow: 0 8px 30px #0006; }
+#liittyminen { display: flex; align-items: center; justify-content: center; min-height: 100%; padding: 1rem;
+  background:
+    repeating-linear-gradient(172deg, transparent 0 46px, #0000000d 46px 50px, transparent 50px 96px, #ffffff0a 96px 104px),
+    linear-gradient(180deg, #6b4f3a 0%, #8a6a4f 35%, #a5825f 65%, #5e4636 100%); }
+#liitylomake { background: #fffdf7; padding: 2rem; border-radius: 14px; max-width: 760px; width: 100%; display: grid; gap: .9rem; box-shadow: 0 10px 40px #0007; }
+#liitylomake h2 { margin: .4rem 0 0; font-size: 1.15rem; }
+#hahmovalinta { display: grid; grid-template-columns: repeat(4, 1fr); gap: .7rem; }
+.hahmokortti { cursor: pointer; border: 3px solid #e2d8c8; border-radius: 12px; background: #f3ece0; padding: .5rem .3rem .6rem; text-align: center; display: flex; flex-direction: column; align-items: center; position: relative; transition: transform .15s, border-color .15s, background .15s; }
+.hahmokortti:hover { transform: translateY(-3px); }
+.hahmokortti input { position: absolute; opacity: 0; pointer-events: none; }
+.hahmokortti img { width: 100%; max-width: 140px; aspect-ratio: 3/4; display: block; margin: 0 auto; }
+.hahmokortti b { display: block; font-size: .95rem; }
+.hahmokortti span { display: block; font-size: .78rem; color: #6a5c4a; font-weight: 400; line-height: 1.25; }
+.hahmokortti:has(input:checked) { border-color: #b5651d; background: #fff1dc; box-shadow: 0 0 0 3px #b5651d33; }
+.hahmokortti:has(input:focus-visible) { outline: 2px solid #222; }
+@media (max-width: 600px) { #hahmovalinta { grid-template-columns: repeat(2, 1fr); } }
 #liitylomake h1 { margin: 0; }
 #liitylomake p { margin: 0; line-height: 1.4; }
 label { display: grid; gap: .25rem; font-weight: 600; }
@@ -16,8 +29,9 @@ small { color: #555; }
 #kartta { position: absolute; transform-origin: 0 0; }
 #karttakuva { display: block; user-select: none; }
 #pelaajakerros { position: absolute; inset: 0; pointer-events: none; }
-.geologi { position: absolute; transform: translate(-50%, -100%); transition: left .4s ease, top .4s ease; text-align: center; }
-.geologi .merkki { width: 18px; height: 18px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid white; margin: 0 auto; box-shadow: 0 2px 4px #0008; }
+.geologi { position: absolute; transform: scale(var(--kaanto, 1)) translate(-50%, -100%); transform-origin: 0 0; transition: left .4s ease, top .4s ease; text-align: center; }
+.geologi .merkki { width: 44px; height: 44px; border-radius: 50%; border: 3px solid white; margin: 0 auto; box-shadow: 0 2px 6px #0009; background: #f3ece0 center 15%/120% no-repeat; position: relative; }
+.geologi .merkki::after { content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: inherit; }
 .geologi .nimi { font-size: 13px; font-weight: 700; background: #fffc; padding: 1px 5px; border-radius: 4px; white-space: nowrap; margin-bottom: 3px; }
 .geologi.minä .nimi { outline: 2px solid #222; }
 #sivupalkki { width: 300px; background: #fffdf7; padding: 1rem; display: flex; flex-direction: column; gap: .4rem; overflow: hidden; }
@@ -25,7 +39,7 @@ small { color: #555; }
 #tila { font-size: .9rem; color: #666; }
 #pelaajalista { list-style: none; padding: 0; margin: 0; }
 #pelaajalista li { display: flex; align-items: center; gap: .4rem; padding: 2px 0; }
-.pallo { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.pallo { width: 28px; height: 28px; border-radius: 50%; display: inline-block; border: 2px solid; background: #f3ece0 center 15%/120% no-repeat; }
 #chatloki { flex: 1; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: .4rem; font-size: .9rem; min-height: 80px; }
 #chatloki div { margin-bottom: 2px; }
 .ohje { font-size: .8rem; color: #666; margin: 0; }

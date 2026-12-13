@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160">
+  <!-- hakku olan takana -->
+  <path d="M94 160 L104 92" stroke="#8b5a2b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M84 96 C94 84 110 84 120 92 L118 96 C108 90 96 92 88 100Z" fill="#777" stroke="#333" stroke-width="1.5"/>
+  <!-- oranssi huomioliivi -->
+  <path d="M22 160 C22 122 38 110 60 110 C82 110 98 122 98 160Z" fill="#3a4a5c"/>
+  <path d="M28 160 C28 128 36 116 50 112 L54 160Z M92 160 C92 128 84 116 70 112 L66 160Z" fill="#ff8c1a"/>
+  <path d="M30 134 L53 134 M67 134 L90 134 M29 146 L54 146 M66 146 L91 146" stroke="#e8e8e8" stroke-width="4"/>
+  <!-- letit -->
+  <path d="M26 66 C16 82 18 100 14 116" stroke="#7b3f12" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M94 66 C104 82 102 100 106 116" stroke="#7b3f12" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <circle cx="14" cy="118" r="4" fill="#2a9d8f"/><circle cx="106" cy="118" r="4" fill="#2a9d8f"/>
+  <!-- pää: leveä leuka -->
+  <path d="M26 62 C26 40 40 30 60 30 C80 30 94 40 94 62 C94 92 80 108 60 108 C40 108 26 92 26 62Z" fill="#e8b98a"/>
+  <!-- otsatukka -->
+  <path d="M28 56 C34 44 46 40 60 42 C74 40 86 44 92 56 C82 50 74 52 66 48 C58 52 44 50 28 56Z" fill="#7b3f12"/>
+  <!-- päättäväiset kulmat ja silmät -->
+  <path d="M36 60 L54 64 M84 60 L66 64" stroke="#5a2d0c" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="46" cy="72" r="4.5" fill="#222"/><circle cx="74" cy="72" r="4.5" fill="#222"/>
+  <circle cx="47" cy="71" r="1.5" fill="#fff"/><circle cx="75" cy="71" r="1.5" fill="#fff"/>
+  <!-- nenä, posket, pokerinaama-virne -->
+  <path d="M60 74 C56 84 58 88 64 86" stroke="#c98d5e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M48 96 C56 98 66 98 74 92" stroke="#8b3a3a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <circle cx="36" cy="88" r="5" fill="#e07a5f" opacity=".45"/><circle cx="84" cy="88" r="5" fill="#e07a5f" opacity=".45"/>
+  <!-- noki tahra -->
+  <ellipse cx="80" cy="98" rx="5" ry="3" fill="#555" opacity=".5"/>
+  <!-- keltainen kypärä ja otsalamppu -->
+  <path d="M20 48 C20 18 38 8 60 8 C82 8 100 18 100 48Z" fill="#ffcc00"/>
+  <path d="M12 48 L108 48 L104 56 L16 56Z" fill="#e6b800"/>
+  <path d="M60 8 L60 48" stroke="#e6b800" stroke-width="6"/>
+  <rect x="48" y="24" width="24" height="16" rx="4" fill="#555"/>
+  <circle cx="60" cy="32" r="6" fill="#fffbe0" stroke="#999" stroke-width="1.5"/>
+  <path d="M60 32 L40 0 L80 0Z" fill="#fffbe0" opacity=".35"/>
+</svg>

@@ -17,6 +17,7 @@ export default {
   },
 };
 
+const HAHMOT = ["kullankaivaja", "professori", "kenttatutkija", "kaivosinsinoori"];
 const VARIT = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#9a6324", "#000075", "#808000"];
 
 // Yksi pelihuone = yksi Durable Object. Pitää kirjaa pelaajista ja välittää liikkeet kaikille.
@@ -53,6 +54,7 @@ export class Pelihuone extends DurableObject {
 
     if (viesti.tyyppi === "liity") {
       p.nimi = String(viesti.nimi || "Geologi").slice(0, 24);
+      p.hahmo = HAHMOT.includes(viesti.hahmo) ? viesti.hahmo : HAHMOT[0];
       ws.serializeAttachment(p);
       ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat() }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);

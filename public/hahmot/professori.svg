@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160">
+  <!-- valkoinen labratakki -->
+  <path d="M20 160 C20 122 36 108 60 108 C84 108 100 122 100 160Z" fill="#f7f7f7" stroke="#ccc" stroke-width="2"/>
+  <path d="M50 108 L60 132 L70 108" fill="#3d6a9e"/>
+  <path d="M60 132 L60 160" stroke="#ccc" stroke-width="2"/>
+  <rect x="72" y="138" width="14" height="10" rx="1" fill="none" stroke="#ccc" stroke-width="2"/>
+  <path d="M76 138 L76 132 M80 138 L80 130" stroke="#2a62c9" stroke-width="2.5"/>
+  <!-- harmaa tukka ja nuttura -->
+  <circle cx="60" cy="16" r="14" fill="#a9a9b3"/>
+  <path d="M50 14 C56 10 64 10 70 14" stroke="#8a8a94" stroke-width="2" fill="none"/>
+  <path d="M24 70 C18 36 36 22 60 22 C84 22 102 36 96 70 C92 56 86 48 60 46 C34 48 28 56 24 70Z" fill="#b4b4bd"/>
+  <!-- pää: kapea ja pitkä -->
+  <path d="M30 60 C30 36 44 30 60 30 C76 30 90 36 90 60 C90 90 78 108 60 108 C42 108 30 90 30 60Z" fill="#f5d0b0"/>
+  <path d="M30 56 C34 40 48 34 60 36 C72 34 86 40 90 56 C82 46 70 44 60 46 C50 44 38 46 30 56Z" fill="#b4b4bd"/>
+  <!-- pitkä terävä nenä -->
+  <path d="M60 64 L52 88 C56 90 60 90 62 88Z" fill="#e8b48f"/>
+  <!-- valtavat pyöreät lasit -->
+  <circle cx="45" cy="64" r="13" fill="#e8f4ff" fill-opacity=".7" stroke="#222" stroke-width="3"/>
+  <circle cx="75" cy="64" r="13" fill="#e8f4ff" fill-opacity=".7" stroke="#222" stroke-width="3"/>
+  <path d="M58 64 L62 64 M32 62 L28 58 M88 62 L92 58" stroke="#222" stroke-width="3"/>
+  <circle cx="47" cy="65" r="4" fill="#3b2a1a"/><circle cx="73" cy="65" r="4" fill="#3b2a1a"/>
+  <circle cx="48" cy="64" r="1.3" fill="#fff"/><circle cx="74" cy="64" r="1.3" fill="#fff"/>
+  <!-- toinen kulma koholla -->
+  <path d="M34 46 C40 42 48 42 54 46" stroke="#777" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M66 50 C72 48 80 48 86 50" stroke="#777" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- tietäväinen hymy -->
+  <path d="M48 96 C56 100 66 98 72 92" stroke="#a0525a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="38" cy="86" r="5" fill="#f0a0a0" opacity=".5"/><circle cx="82" cy="86" r="5" fill="#f0a0a0" opacity=".5"/>
+  <!-- kivivasara -->
+  <path d="M14 152 L30 112" stroke="#8b5a2b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M20 108 L40 116 L36 122 L22 118Z" fill="#666" stroke="#333" stroke-width="1.5"/>
+</svg>

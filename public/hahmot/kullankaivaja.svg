@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160">
+  <!-- vartalo: punainen flanellipaita -->
+  <path d="M22 160 C22 120 38 108 60 108 C82 108 98 120 98 160Z" fill="#c0392b"/>
+  <path d="M40 112 L40 160 M60 108 L60 160 M80 112 L80 160 M26 130 L94 130 M23 148 L97 148" stroke="#8e2219" stroke-width="3"/>
+  <!-- henkselit -->
+  <path d="M42 110 L46 160 M78 110 L74 160" stroke="#5d3a1a" stroke-width="5"/>
+  <!-- pää -->
+  <ellipse cx="60" cy="66" rx="34" ry="36" fill="#f1c27d"/>
+  <ellipse cx="25" cy="68" rx="6" ry="9" fill="#e0a96d"/>
+  <ellipse cx="95" cy="68" rx="6" ry="9" fill="#e0a96d"/>
+  <!-- valtava parta -->
+  <path d="M28 70 C24 100 36 124 60 128 C84 124 96 100 92 70 C86 84 76 82 60 84 C44 82 34 84 28 70Z" fill="#f4f4f0" stroke="#cfcfc8" stroke-width="2"/>
+  <path d="M44 100 C48 108 52 112 54 118 M66 118 C68 112 72 108 76 100 M60 96 L60 122" stroke="#d8d8d0" stroke-width="2" fill="none"/>
+  <!-- viikset -->
+  <path d="M60 80 C50 76 38 80 34 90 C42 86 52 88 60 84 C68 88 78 86 86 90 C82 80 70 76 60 80Z" fill="#fff" stroke="#cfcfc8" stroke-width="1.5"/>
+  <!-- iso punainen nenä -->
+  <ellipse cx="60" cy="72" rx="10" ry="9" fill="#e8796b"/>
+  <ellipse cx="57" cy="69" rx="3" ry="2" fill="#fff" opacity=".6"/>
+  <!-- silmät ja tuuheat kulmat -->
+  <circle cx="47" cy="58" r="4" fill="#222"/><circle cx="73" cy="58" r="4" fill="#222"/>
+  <circle cx="48" cy="57" r="1.3" fill="#fff"/><circle cx="74" cy="57" r="1.3" fill="#fff"/>
+  <path d="M36 50 C42 42 52 44 56 50 M64 50 C68 44 78 42 84 50" stroke="#eee" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <!-- leveälierinen hattu -->
+  <ellipse cx="60" cy="38" rx="50" ry="10" fill="#7a5230"/>
+  <path d="M32 38 C32 14 44 6 60 6 C76 6 88 14 88 38Z" fill="#8b5e34"/>
+  <path d="M32 32 L88 32 L88 38 L32 38Z" fill="#4a2f17"/>
+  <path d="M56 8 C58 16 62 16 64 8" stroke="#6b4423" stroke-width="2" fill="none"/>
+  <!-- kultavaskooli -->
+  <ellipse cx="96" cy="142" rx="22" ry="8" fill="#6d6d6d" stroke="#444" stroke-width="2"/>
+  <circle cx="90" cy="140" r="3" fill="#ffd700" stroke="#b8860b"/><circle cx="98" cy="142" r="4" fill="#ffd700" stroke="#b8860b"/><circle cx="104" cy="139" r="2.5" fill="#ffd700" stroke="#b8860b"/>
+</svg>

@@ -3,28 +3,47 @@ const $ = (id) => document.getElementById(id);
 let ws, minunId, pelaajat = new Map();
 let nakyma = { x: 0, y: 0, z: 1 }; // kartan siirto ja zoom
 
+const HAHMOT = [
+  { id: "kullankaivaja", nimi: "Kullankaivaja", kuvaus: "Vanha konkari, joka haistaa kullan kilometrien päästä." },
+  { id: "professori", nimi: "Professori", kuvaus: "Tietää jokaisen kivilajin latinaksi. Ja muistuttaa siitä." },
+  { id: "kenttatutkija", nimi: "Kenttätutkija", kuvaus: "Innokas nuori, joka hakkaa jokaista kiveä vasaralla." },
+  { id: "kaivosinsinoori", nimi: "Kaivosinsinööri", kuvaus: "Kypärä päässä ja hakku olalla. Ei turhia puheita." },
+];
+const hahmoKuva = (id) => `hahmot/${HAHMOT.some((h) => h.id === id) ? id : HAHMOT[0].id}.svg`;
+
+const valittuHahmo = localStorage.getItem("hahmo") || HAHMOT[0].id;
+for (const h of HAHMOT) {
+  const l = document.createElement("label");
+  l.className = "hahmokortti";
+  l.innerHTML = `<input type="radio" name="hahmo" value="${h.id}"><img src="${hahmoKuva(h.id)}" alt=""><b>${h.nimi}</b><span>${h.kuvaus}</span>`;
+  if (h.id === valittuHahmo) l.querySelector("input").checked = true;
+  $("hahmovalinta").appendChild(l);
+}
+
 $("huone").value = location.hash.slice(1) || "aula";
 $("nimi").value = localStorage.getItem("nimi") || "";
 
 $("liitylomake").addEventListener("submit", (e) => {
   e.preventDefault();
   const nimi = $("nimi").value.trim(), huone = $("huone").value.trim().toLowerCase();
+  const hahmo = document.querySelector('input[name="hahmo"]:checked').value;
   localStorage.setItem("nimi", nimi);
+  localStorage.setItem("hahmo", hahmo);
   location.hash = huone;
   $("liittyminen").hidden = true;
   $("peli").hidden = false;
   $("huonenimi").textContent = huone;
   sovitaKartta();
-  yhdista(nimi, huone);
+  yhdista(nimi, hahmo, huone);
 });
 
-function yhdista(nimi, huone) {
+function yhdista(nimi, hahmo, huone) {
   const prot = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${prot}//${location.host}/ws/${encodeURIComponent(huone)}`);
-  ws.onopen = () => { $("tila").textContent = "Yhdistetty"; ws.send(JSON.stringify({ tyyppi: "liity", nimi })); };
+  ws.onopen = () => { $("tila").textContent = "Yhdistetty"; ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo })); };
   ws.onclose = () => {
     $("tila").textContent = "Yhteys katkesi, yhdistetään uudelleen…";
-    setTimeout(() => yhdista(nimi, huone), 2000);
+    setTimeout(() => yhdista(nimi, hahmo, huone), 2000);
   };
   ws.onmessage = (e) => kasitteleViesti(JSON.parse(e.data));
 }
@@ -59,7 +78,9 @@ function lisaaPelaaja(p) {
   el.className = "geologi" + (p.id === minunId ? " minä" : "");
   el.innerHTML = `<div class="nimi"></div><div class="merkki"></div>`;
   el.querySelector(".nimi").textContent = p.nimi;
-  el.querySelector(".merkki").style.background = p.vari;
+  const m = el.querySelector(".merkki");
+  m.style.backgroundImage = `url(${hahmoKuva(p.hahmo)})`;
+  m.style.borderColor = p.vari;
   $("pelaajakerros").appendChild(el);
   p.el = el;
   pelaajat.set(p.id, p);
@@ -74,7 +95,8 @@ function paivitaLista() {
   for (const p of pelaajat.values()) {
     const li = document.createElement("li");
     li.innerHTML = `<span class="pallo"></span><span></span>`;
-    li.firstChild.style.background = p.vari;
+    li.firstChild.style.backgroundImage = `url(${hahmoKuva(p.hahmo)})`;
+    li.firstChild.style.borderColor = p.vari;
     li.lastChild.textContent = p.nimi + (p.id === minunId ? " (sinä)" : "");
     ul.appendChild(li);
   }
@@ -102,7 +124,10 @@ $("chatlomake").addEventListener("submit", (e) => {
 
 // --- Kartan zoomaus, raahaus ja klikkaus ---
 const ikkuna = $("karttaikkuna"), kartta = $("kartta"), kuva = $("karttakuva");
-function paivitaNakyma() { kartta.style.transform = `translate(${nakyma.x}px, ${nakyma.y}px) scale(${nakyma.z})`; }
+function paivitaNakyma() {
+  kartta.style.transform = `translate(${nakyma.x}px, ${nakyma.y}px) scale(${nakyma.z})`;
+  kartta.style.setProperty("--kaanto", 1 / nakyma.z); // hahmot pysyvät samankokoisina zoomista riippumatta
+}
 function sovitaKartta() {
   const tee = () => {
     const r = ikkuna.getBoundingClientRect();

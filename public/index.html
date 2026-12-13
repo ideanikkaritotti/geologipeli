@@ -11,7 +11,9 @@
   <form id="liitylomake">
     <h1>Geologipeli</h1>
     <p>Etsi Suomen kallioperästä kultaa, kuparia, nikkeliä ja uraania. Perusta kaivoksia, pidä asukkaat tyytyväisinä ja kampita kilpailijat.</p>
-    <label>Nimesi <input id="nimi" maxlength="24" required autocomplete="off" placeholder="esim. Malmi-Maija"></label>
+    <h2>Valitse geologisi</h2>
+    <div id="hahmovalinta" role="radiogroup"></div>
+    <label>Anna hahmollesi nimi <input id="nimi" maxlength="24" required autocomplete="off" placeholder="esim. Malmi-Maija"></label>
     <label>Pelihuone <input id="huone" maxlength="32" pattern="[a-zA-Z0-9_-]+" required value="aula"></label>
     <button type="submit">Liity peliin</button>
     <small>Jaa huoneen nimi kavereille, niin pelaatte samassa huoneessa.</small>
