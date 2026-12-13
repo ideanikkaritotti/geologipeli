@@ -216,11 +216,27 @@ for (const [k, v] of Object.entries(KIVET)) {
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-fetch("ruudukko.json").then((v) => v.json()).then((data) => {
+fetch("kartta.json").then((v) => v.json()).then(async (data) => {
   lauta = data;
-  piirraLauta(kuva, data);
+  await piirraLauta(kuva, data);
+  piirraKivikerros(data);
   kaynnista();
 });
+
+// "Geologin silmät": kallioperä ruuduittain kuvituksen päällä
+function piirraKivikerros(data) {
+  const k = $("kivikerros");
+  k.width = kuva.width; k.height = kuva.height;
+  const c = k.getContext("2d");
+  c.translate(REUNA, REUNA);
+  for (let r = 0; r < data.rivit; r++) for (let s = 0; s < data.sarakkeet; s++) {
+    const t = data.ruudut[r][s]; if (t === ".") continue;
+    c.fillStyle = KIVET[t].vari; c.fillRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
+  }
+  c.strokeStyle = "rgba(30,22,14,.5)"; c.lineWidth = 1;
+  for (let r = 0; r < data.rivit; r++) for (let s = 0; s < data.sarakkeet; s++) if (data.ruudut[r][s] !== ".") c.strokeRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
+}
+$("geologinsilmat").addEventListener("change", (e) => { $("kivikerros").hidden = !e.target.checked; });
 
 function kaynnista() {
   if (NAYTA_ALOITUS) return;

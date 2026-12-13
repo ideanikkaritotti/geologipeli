@@ -53,3 +53,6 @@ small { color: #555; }
   #peli { flex-direction: column; }
   #sivupalkki { width: 100%; height: 40%; }
 }
+#kivikerros { position: absolute; left: 0; top: 0; opacity: .72; pointer-events: none; }
+#kivikerros[hidden] { display: none; }
+.valinta { display: flex; flex-direction: row; align-items: center; gap: .4rem; font-weight: 600; font-size: .9rem; cursor: pointer; }

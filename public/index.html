@@ -24,6 +24,7 @@
   <div id="karttaikkuna">
     <div id="kartta">
       <canvas id="karttakuva" aria-label="Suomen kallioperä lautapelikarttana"></canvas>
+      <canvas id="kivikerros" hidden></canvas>
       <div id="korostus"></div>
       <div id="pelaajakerros"></div>
     </div>
@@ -37,6 +38,7 @@
     <h3>Chat</h3>
     <div id="chatloki"></div>
     <form id="chatlomake"><input id="chatteksti" maxlength="200" autocomplete="off" placeholder="Kirjoita viesti…"></form>
+    <label class="valinta"><input type="checkbox" id="geologinsilmat"> Geologin silmät (näytä kallioperä)</label>
     <details id="selite"><summary>Kivilajit</summary><ul id="selitelista"></ul></details>
     <p class="ohje">Klikkaa karttaa siirtääksesi geologiasi. Vieritä zoomataksesi, raahaa siirtääksesi karttaa.</p>
   </aside>
