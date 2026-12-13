@@ -23,21 +23,25 @@
 <div id="peli" hidden>
   <div id="karttaikkuna">
     <div id="kartta">
-      <img id="karttakuva" src="kartta.jpg" alt="Suomen kallioperäkartta" draggable="false">
+      <canvas id="karttakuva" aria-label="Suomen kallioperä lautapelikarttana"></canvas>
+      <div id="korostus"></div>
       <div id="pelaajakerros"></div>
     </div>
   </div>
   <aside id="sivupalkki">
     <h2>Huone: <span id="huonenimi"></span></h2>
     <div id="tila">Yhdistetään…</div>
+    <div id="ruututieto">Vie hiiri ruudun päälle</div>
     <h3>Geologit</h3>
     <ul id="pelaajalista"></ul>
     <h3>Chat</h3>
     <div id="chatloki"></div>
     <form id="chatlomake"><input id="chatteksti" maxlength="200" autocomplete="off" placeholder="Kirjoita viesti…"></form>
+    <details id="selite"><summary>Kivilajit</summary><ul id="selitelista"></ul></details>
     <p class="ohje">Klikkaa karttaa siirtääksesi geologiasi. Vieritä zoomataksesi, raahaa siirtääksesi karttaa.</p>
   </aside>
 </div>
+<script src="lauta.js"></script>
 <script src="peli.js"></script>
 </body>
 </html>

@@ -140,12 +140,12 @@ function paivitaNakyma() {
 function sovitaKartta() {
   const tee = () => {
     const r = ikkuna.getBoundingClientRect();
-    nakyma.z = Math.min(r.width / kuva.naturalWidth, r.height / kuva.naturalHeight);
-    nakyma.x = (r.width - kuva.naturalWidth * nakyma.z) / 2;
-    nakyma.y = (r.height - kuva.naturalHeight * nakyma.z) / 2;
+    nakyma.z = Math.min(r.width / kuva.width, r.height / kuva.height);
+    nakyma.x = (r.width - kuva.width * nakyma.z) / 2;
+    nakyma.y = (r.height - kuva.height * nakyma.z) / 2;
     paivitaNakyma();
   };
-  kuva.complete ? tee() : kuva.addEventListener("load", tee, { once: true });
+  tee();
 }
 
 ikkuna.addEventListener("wheel", (e) => {
@@ -166,6 +166,7 @@ ikkuna.addEventListener("pointerdown", (e) => {
   ikkuna.setPointerCapture(e.pointerId);
 });
 ikkuna.addEventListener("pointermove", (e) => {
+  naytaRuutu(ruutuKohdassa(e));
   if (!raahaus) return;
   const dx = e.clientX - raahaus.sx, dy = e.clientY - raahaus.sy;
   if (Math.abs(dx) + Math.abs(dy) > 5) raahaus.liikkui = true;
@@ -174,15 +175,55 @@ ikkuna.addEventListener("pointermove", (e) => {
 ikkuna.addEventListener("pointerup", (e) => {
   if (raahaus && !raahaus.liikkui && ws?.readyState === 1) {
     const r = ikkuna.getBoundingClientRect();
-    const x = (e.clientX - r.left - nakyma.x) / nakyma.z / kuva.naturalWidth;
-    const y = (e.clientY - r.top - nakyma.y) / nakyma.z / kuva.naturalHeight;
-    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) ws.send(JSON.stringify({ tyyppi: "liiku", x, y }));
+    const ruutu = ruutuKohdassa(e);
+    if (ruutu) {
+      const x = (REUNA + (ruutu.k + 0.5) * RUUTU) / kuva.width;
+      const y = (REUNA + (ruutu.r + 0.5) * RUUTU) / kuva.height;
+      ws.send(JSON.stringify({ tyyppi: "liiku", x, y }));
+    }
   }
   raahaus = null;
 });
+// --- Lautaruudukko ---
+let lauta = null;
+function ruutuKohdassa(e) {
+  if (!lauta) return null;
+  const r = ikkuna.getBoundingClientRect();
+  const px = (e.clientX - r.left - nakyma.x) / nakyma.z - REUNA;
+  const py = (e.clientY - r.top - nakyma.y) / nakyma.z - REUNA;
+  const k = Math.floor(px / RUUTU), rr = Math.floor(py / RUUTU);
+  if (rr < 0 || rr >= lauta.rivit || k < 0 || k >= lauta.sarakkeet) return null;
+  const t = lauta.ruudut[rr][k];
+  return t === "." ? null : { r: rr, k, tyyppi: t };
+}
+function ruudunNimi(r, k) {
+  // Iso ruutu kirjain+numero (esim. D7), pieni ruutu 1–9 sen sisällä
+  return `${String.fromCharCode(65 + Math.floor(k / lauta.iso))}${Math.floor(r / lauta.iso) + 1}.${(r % lauta.iso) * lauta.iso + (k % lauta.iso) + 1}`;
+}
+function naytaRuutu(ruutu) {
+  const kor = $("korostus");
+  if (!ruutu) { kor.style.display = "none"; $("ruututieto").textContent = "Vie hiiri ruudun päälle"; return; }
+  kor.style.display = "block";
+  kor.style.left = REUNA + ruutu.k * RUUTU + "px"; kor.style.top = REUNA + ruutu.r * RUUTU + "px";
+  kor.style.width = kor.style.height = RUUTU + "px";
+  $("ruututieto").innerHTML = `<b>Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</b> · ${KIVET[ruutu.tyyppi].nimi}`;
+}
+for (const [k, v] of Object.entries(KIVET)) {
+  const li = document.createElement("li");
+  li.innerHTML = `<i style="background:${v.vari}"></i>${v.nimi}`;
+  $("selitelista").appendChild(li);
+}
+
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-if (!NAYTA_ALOITUS) {
+fetch("ruudukko.json").then((v) => v.json()).then((data) => {
+  lauta = data;
+  piirraLauta(kuva, data);
+  kaynnista();
+});
+
+function kaynnista() {
+  if (NAYTA_ALOITUS) return;
   // Suoraan peliin: tallennettu tai satunnainen nimi ja hahmo, huone URL:n #-osasta tai "aula".
   const nimi = localStorage.getItem("nimi") || `Geologi-${Math.floor(100 + Math.random() * 900)}`;
   const hahmo = localStorage.getItem("hahmo") || HAHMOT[Math.floor(Math.random() * HAHMOT.length)].id;
