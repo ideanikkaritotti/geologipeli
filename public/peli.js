@@ -23,10 +23,11 @@ for (const h of HAHMOT) {
 $("huone").value = location.hash.slice(1) || "aula";
 $("nimi").value = localStorage.getItem("nimi") || "";
 
-$("liitylomake").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const nimi = $("nimi").value.trim(), huone = $("huone").value.trim().toLowerCase();
-  const hahmo = document.querySelector('input[name="hahmo"]:checked').value;
+// Aloitusnäkymä (hahmovalinta) on toistaiseksi pois päältä kehityksen nopeuttamiseksi.
+// Vaihda true, niin se palaa.
+const NAYTA_ALOITUS = false;
+
+function aloitaPeli(nimi, hahmo, huone) {
   localStorage.setItem("nimi", nimi);
   localStorage.setItem("hahmo", hahmo);
   location.hash = huone;
@@ -35,7 +36,15 @@ $("liitylomake").addEventListener("submit", (e) => {
   $("huonenimi").textContent = huone;
   sovitaKartta();
   yhdista(nimi, hahmo, huone);
+}
+
+$("liitylomake").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const nimi = $("nimi").value.trim(), huone = $("huone").value.trim().toLowerCase();
+  const hahmo = document.querySelector('input[name="hahmo"]:checked').value;
+  aloitaPeli(nimi, hahmo, huone);
 });
+
 
 function yhdista(nimi, hahmo, huone) {
   const prot = location.protocol === "https:" ? "wss:" : "ws:";
@@ -172,3 +181,11 @@ ikkuna.addEventListener("pointerup", (e) => {
   raahaus = null;
 });
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
+
+if (!NAYTA_ALOITUS) {
+  // Suoraan peliin: tallennettu tai satunnainen nimi ja hahmo, huone URL:n #-osasta tai "aula".
+  const nimi = localStorage.getItem("nimi") || `Geologi-${Math.floor(100 + Math.random() * 900)}`;
+  const hahmo = localStorage.getItem("hahmo") || HAHMOT[Math.floor(Math.random() * HAHMOT.length)].id;
+  const huone = (location.hash.slice(1).toLowerCase().match(/^[a-z0-9_-]{1,32}$/) || ["aula"])[0];
+  aloitaPeli(nimi, hahmo, huone);
+}
