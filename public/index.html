@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geologipeli</title>
+<link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<div id="liittyminen">
+  <form id="liitylomake">
+    <h1>Geologipeli</h1>
+    <p>Etsi Suomen kallioperästä kultaa, kuparia, nikkeliä ja uraania. Perusta kaivoksia, pidä asukkaat tyytyväisinä ja kampita kilpailijat.</p>
+    <label>Nimesi <input id="nimi" maxlength="24" required autocomplete="off" placeholder="esim. Malmi-Maija"></label>
+    <label>Pelihuone <input id="huone" maxlength="32" pattern="[a-zA-Z0-9_-]+" required value="aula"></label>
+    <button type="submit">Liity peliin</button>
+    <small>Jaa huoneen nimi kavereille, niin pelaatte samassa huoneessa.</small>
+  </form>
+</div>
+
+<div id="peli" hidden>
+  <div id="karttaikkuna">
+    <div id="kartta">
+      <img id="karttakuva" src="kartta.jpg" alt="Suomen kallioperäkartta" draggable="false">
+      <div id="pelaajakerros"></div>
+    </div>
+  </div>
+  <aside id="sivupalkki">
+    <h2>Huone: <span id="huonenimi"></span></h2>
+    <div id="tila">Yhdistetään…</div>
+    <h3>Geologit</h3>
+    <ul id="pelaajalista"></ul>
+    <h3>Chat</h3>
+    <div id="chatloki"></div>
+    <form id="chatlomake"><input id="chatteksti" maxlength="200" autocomplete="off" placeholder="Kirjoita viesti…"></form>
+    <p class="ohje">Klikkaa karttaa siirtääksesi geologiasi. Vieritä zoomataksesi, raahaa siirtääksesi karttaa.</p>
+  </aside>
+</div>
+<script src="peli.js"></script>
+</body>
+</html>
