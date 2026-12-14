@@ -253,7 +253,7 @@ const MALMIT = [
   { id: "kivi", nimi: "Rakennuskivi", vari: "#bfae98" },
 ];
 // Kivilaji -> malmi. Puuttuvat kivilajit (granodioriitti, pohjagneissi, diabaasi, jotuninen
-// hiekkakivi, Kaledonidit) ovat tyhjiä. Paino 3: taso määräytyy kivilajin osuudesta ruudussa
+// hiekkakivi, Kaledonidit) ovat tyhjiä; pohjagneissi antaa rakennuskiveä tasoittamaan Lappia. Paino 3: taso määräytyy kivilajin osuudesta ruudussa
 // (≥ 50 % runsaasti, ≥ 20 % kohtalaisesti, ≥ 5 % vähän).
 const KIVILAJIN_MALMI = {
   "Metabasaltti, vihreäkivi ja amfiboliitti": "kulta",
@@ -266,6 +266,7 @@ const KIVILAJIN_MALMI = {
   "Graniitti": "li",
   "Rapakivigraniitti ja kvartsiporfyyri": "kivi",
   "Kvartsiitti": "teoll",
+  "Pohjagneissi ja granuliitti": "kivi",
 };
 const MALMIPOTENTIAALI = Object.fromEntries(Object.entries(KIVILAJIN_MALMI).map(([k, m]) => [k, { [m]: 3 }]));
 const TASOT = [[1.5, 3, "runsaasti"], [0.6, 2, "kohtalaisesti"], [0.15, 1, "vähän"]];
@@ -330,7 +331,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=18").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=19").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
@@ -342,7 +343,7 @@ Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuis
   }
   await piirraLauta(kuva, data);
   piirraKivikerros(data);
-  karttaData = data; piirraMalmikerros();
+  karttaData = data; rakennaMalmilista(); piirraMalmikerros();
   kaynnista();
 });
 
@@ -383,8 +384,21 @@ function piirraKivikerros(data) {
 // --- Malmisuodatin: korostaa ruudut, joista valittuja malmeja voi löytyä ---
 let karttaData = null;
 const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]").filter((id) => MALMIT.some((m) => m.id === id)));
+// Suodattimessa näytetään vain malmit, joita löytyy jostain pelin maaruudusta
+function laudanMalmit() {
+  if (!karttaData) return [];
+  const loytyy = new Set();
+  for (const avain of Object.keys(kivitiedot.ruudut)) {
+    const [r, s] = avain.split(",").map(Number);
+    if ((karttaData.ruudut[r]?.[s] ?? ".") === ".") continue;
+    for (const [m] of malmipotentiaali(koostumus(r, s))) loytyy.add(m.id);
+  }
+  return MALMIT.filter((m) => loytyy.has(m.id));
+}
 function rakennaMalmilista() {
-  $("malmilista").innerHTML = MALMIT.map((m) =>
+  const malmit = laudanMalmit();
+  for (const id of [...valitutMalmit]) if (karttaData && !malmit.some((m) => m.id === id)) valitutMalmit.delete(id);
+  $("malmilista").innerHTML = malmit.map((m) =>
     `<li><label class="valinta"><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><i style="background:${m.vari}"></i>${m.nimi}</label></li>`).join("");
   $("malmilista").querySelectorAll("input").forEach((x) => x.addEventListener("change", () => {
     x.checked ? valitutMalmit.add(x.value) : valitutMalmit.delete(x.value); piirraMalmikerros();
