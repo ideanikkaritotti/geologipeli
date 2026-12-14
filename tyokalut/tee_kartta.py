@@ -171,7 +171,6 @@ def main(ne, skannaus, kohde):
     rgba = np.zeros((h, w, 4), np.uint8)
     for i, k in enumerate(avaimet): rgba[taytetty == i, :3] = VARIT[k]
     rgba[:, :, 3] = 255
-    Image.fromarray(rgba).save(os.path.join(kohde, "kalliopera.png"), optimize=True)
 
     simp = lambda g, t: lauta(g.simplify(t, preserve_topology=True))
     data = {

@@ -15,10 +15,11 @@ npm run deploy   # julkaisee Cloudflareen (vaatii kirjautumisen: npx wrangler lo
 ```
 
 ## Kartta-aineisto
-`public/kartta.json` ja `public/kalliopera.png` tehdään skriptillä:
+`public/kartta.json` (ruudukko, rajat, kaupungit) ja `public/pohjakartta.webp` (kuvitettu kallioperä) tehdään skripteillä:
 ```
 pip install numpy pillow pyproj shapely scipy
 python3 tyokalut/tee_kartta.py <natural-earth-geojson-hakemisto> <kallioperakartta.jpg> public/
+python3 tyokalut/tee_pohjakartta.py <kallioperakartta.jpg> public/   # n. 4 min
 ```
 Rantaviivat, järvet, joet ja kaupungit: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 Kivilajit: Suomen kallioperäkartta 1:1 000 000, kohdistettu KKJ-koordinaatistoon (EPSG:2393).

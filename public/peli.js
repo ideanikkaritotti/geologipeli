@@ -153,7 +153,7 @@ ikkuna.addEventListener("wheel", (e) => {
   const r = ikkuna.getBoundingClientRect();
   const mx = e.clientX - r.left, my = e.clientY - r.top;
   const k = Math.exp(-e.deltaY * 0.0015);
-  const uusiZ = Math.min(4, Math.max(0.2, nakyma.z * k));
+  const uusiZ = Math.min(3, Math.max(0.1, nakyma.z * k));
   nakyma.x = mx - (mx - nakyma.x) * (uusiZ / nakyma.z);
   nakyma.y = my - (my - nakyma.y) * (uusiZ / nakyma.z);
   nakyma.z = uusiZ;
