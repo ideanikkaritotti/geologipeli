@@ -1,0 +1,122 @@
+[
+ {
+  "nro": 1,
+  "nimi": "Lappajärvi",
+  "x": 271.35,
+  "y": 790.98,
+  "lapimitta": 17,
+  "lapimitta_teksti": "17 km (15–24)",
+  "ika": "76,2 ± 0,29 milj. v.",
+  "tunnistettu": 1967
+ },
+ {
+  "nro": 2,
+  "nimi": "Sääksjärvi",
+  "x": 193.5,
+  "y": 980.32,
+  "lapimitta": 5,
+  "lapimitta_teksti": "5 km",
+  "ika": "602 ± 17 milj. v.",
+  "tunnistettu": 1969
+ },
+ {
+  "nro": 3,
+  "nimi": "Söderfjärden",
+  "x": 164.68,
+  "y": 799.38,
+  "lapimitta": 5.5,
+  "lapimitta_teksti": "5,5 km (4,4–6)",
+  "ika": "yli 640 milj. v.",
+  "tunnistettu": 1978
+ },
+ {
+  "nro": 4,
+  "nimi": "Iso-Naakkima",
+  "x": 446.69,
+  "y": 900.38,
+  "lapimitta": 3,
+  "lapimitta_teksti": "3 km (2,4–3)",
+  "ika": "n. 1200 milj. v.",
+  "tunnistettu": 1990
+ },
+ {
+  "nro": 5,
+  "nimi": "Lumparn",
+  "x": 58.47,
+  "y": 1109.97,
+  "lapimitta": 9,
+  "lapimitta_teksti": "9 km (8,5–10)",
+  "ika": "530–1570 milj. v.",
+  "tunnistettu": 1993
+ },
+ {
+  "nro": 6,
+  "nimi": "Suvasvesi N (Kukkarinselkä)",
+  "x": 500.6,
+  "y": 849.61,
+  "lapimitta": 3.5,
+  "lapimitta_teksti": "3,5 km (3–5)",
+  "ika": "85 ± 1,2 milj. v.",
+  "tunnistettu": 1995
+ },
+ {
+  "nro": 7,
+  "nimi": "Karikkoselkä",
+  "x": 348.93,
+  "y": 897.05,
+  "lapimitta": 1.5,
+  "lapimitta_teksti": "1,5 km (1,4–2,4)",
+  "ika": "n. 245 milj. v.",
+  "tunnistettu": 1994
+ },
+ {
+  "nro": 8,
+  "nimi": "Saarijärvi",
+  "x": 505.0,
+  "y": 555.31,
+  "lapimitta": 2.1,
+  "lapimitta_teksti": "2,1 km (1,6–2,8)",
+  "ika": "600–1980 milj. v.",
+  "tunnistettu": 1997
+ },
+ {
+  "nro": 9,
+  "nimi": "Paasselkä",
+  "x": 565.31,
+  "y": 903.36,
+  "lapimitta": 10,
+  "lapimitta_teksti": "10 km (7–12,5)",
+  "ika": "228,7 ± 3,0 milj. v.",
+  "tunnistettu": 1999
+ },
+ {
+  "nro": 10,
+  "nimi": "Suvasvesi S (Haapaselkä)",
+  "x": 502.56,
+  "y": 856.33,
+  "lapimitta": 3.8,
+  "lapimitta_teksti": "3,8 km (3,5–4,2)",
+  "ika": "710–1400 milj. v.",
+  "tunnistettu": 2000
+ },
+ {
+  "nro": 11,
+  "nimi": "Keurusselkä",
+  "x": 316.68,
+  "y": 906.17,
+  "lapimitta": 14,
+  "lapimitta_teksti": "14 km (9–30)",
+  "ika": "1144 ± 10 milj. v.",
+  "tunnistettu": 2003
+ },
+ {
+  "nro": 12,
+  "nimi": "Summanen",
+  "x": 357.01,
+  "y": 849.68,
+  "lapimitta": 2.6,
+  "lapimitta_teksti": "2,6 km",
+  "ika": "alle 1880 milj. v.",
+  "tunnistettu": 2017
+ }
+]

@@ -214,7 +214,9 @@ function naytaRuutu(ruutu, e) {
   tieto.hidden = false;
   const osat = koostumus(ruutu.r, ruutu.k);
   tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
-    `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("");
+    `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
+    + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
+    `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("");
   const r = $("peli").getBoundingClientRect();
   tieto.style.left = e.clientX - r.left + 16 + "px"; tieto.style.top = e.clientY - r.top + 18 + "px";
 }
@@ -235,8 +237,8 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all([fetch("kartta.json").then((v) => v.json()), fetch("kivitiedot.json").then((v) => v.json())]).then(async ([data, kivet]) => {
-  lauta = data; kivitiedot = kivet;
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json"].map((f) => fetch(f).then((v) => v.json()))).then(async ([data, kivet, kraatterit]) => {
+  lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit;
   // selite karttaselitteen yksiköistä
   $("selitelista").innerHTML = "";
   for (const y of kivet.yksikot) {
@@ -248,6 +250,15 @@ Promise.all([fetch("kartta.json").then((v) => v.json()), fetch("kivitiedot.json"
   piirraKivikerros(data);
   kaynnista();
 });
+
+// Kraatterit, joiden alue osuu ruutuun
+function kraatteritRuudussa(r, k) {
+  const p = lauta.pieni, x0 = k * p, y0 = r * p;
+  return (lauta.kraatterit || []).filter((kr) => {
+    const dx = Math.max(x0 - kr.x, 0, kr.x - (x0 + p)), dy = Math.max(y0 - kr.y, 0, kr.y - (y0 + p));
+    return Math.hypot(dx, dy) <= Math.max(kr.lapimitta / 2, 1.5);
+  });
+}
 
 // Ruudun kivilajikoostumus (laskettu pohjakartasta, ks. tyokalut/tee_pohjakartta.py):
 // [[{nimi, vari}, prosentti], …] suurimmasta pienimpään
