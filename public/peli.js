@@ -239,6 +239,53 @@ function ruudunNimi(r, k) {
   return `${String.fromCharCode(65 + Math.floor(k / lauta.iso))}${Math.floor(r / lauta.iso) + 1}.${(r % lauta.iso) * lauta.iso + (k % lauta.iso) + 1}`;
 }
 let kiinnitettyRuutu = null;
+// --- Malmipotentiaali: mitä kustakin kivilajista voi löytyä (painot 0–3) ---
+const MALMIT = [
+  { id: "kulta", nimi: "Kulta", vari: "#f2c94c" },
+  { id: "cuzn", nimi: "Kupari ja sinkki", vari: "#d9824a" },
+  { id: "ni", nimi: "Nikkeli (+ kupari, platinametallit)", vari: "#9fc7a0" },
+  { id: "cr", nimi: "Kromi", vari: "#8fb3d9" },
+  { id: "fev", nimi: "Rauta ja vanadiini", vari: "#b5735a" },
+  { id: "u", nimi: "Uraani", vari: "#c6e85a" },
+  { id: "pree", nimi: "Fosfaatti ja harvinaiset maametallit", vari: "#d7a6e8" },
+  { id: "li", nimi: "Litium (+ tina, tantaali)", vari: "#f0a6b8" },
+  { id: "snzn", nimi: "Tina ja sinkki", vari: "#c8c8c8" },
+  { id: "talkki", nimi: "Talkki ja vuolukivi", vari: "#a9d6cf" },
+  { id: "kivi", nimi: "Rakennuskivi", vari: "#bfae98" },
+];
+const MALMIPOTENTIAALI = {
+  "Kaledonidien kivilajit": { kivi: 1 },
+  "Emäksinen syväkivi (Kaledonidit)": { kivi: 1 },
+  "Diabaasi": { kivi: 2 },
+  "Jotuninen savi- ja hiekkakivi": { u: 2 },
+  "Rapakivigraniitti ja kvartsiporfyyri": { snzn: 1, kivi: 2 },
+  "Gabro-anortosiitti ja diabaasi": { fev: 3 },
+  "Graniitti": { u: 2, li: 2, kivi: 2 },
+  "Granodioriitti ja kvartsidioriitti": { kivi: 2 },
+  "Gabro, anortosiitti ja peridotiitti": { ni: 3 },
+  "Serpentiniitti ja vuolukivi": { ni: 2, cuzn: 1.5, talkki: 3 },
+  "Metabasaltti, vihreäkivi ja amfiboliitti": { kulta: 3, cuzn: 2 },
+  "Kiilleliuske, fylliitti ja gneissi": { kulta: 2, cuzn: 3 },
+  "Kvartsiitti": { kulta: 1, fev: 1.5, u: 1.5 },
+  "Peridotiitti-gabro-kerrosintruusio": { ni: 3, cr: 3, fev: 2 },
+  "Karbonatiittikompleksi": { pree: 3 },
+  "Pohjagneissi ja granuliitti": { u: 1.5, kivi: 1 },
+};
+const TASOT = [[1.5, 3, "runsaasti"], [0.6, 2, "kohtalaisesti"], [0.15, 1, "vähän"]];
+// Ruudun malmipotentiaali kivilajiosuuksilla painotettuna: [[malmi, pisteet 0–3, taso, sana]]
+function malmipotentiaali(osat) {
+  const summa = {};
+  for (const [t, p] of osat) for (const [m, w] of Object.entries(MALMIPOTENTIAALI[t.nimi] || {})) summa[m] = (summa[m] || 0) + (p / 100) * w;
+  return MALMIT.map((m) => { const v = summa[m.id] || 0, t = TASOT.find(([raja]) => v >= raja); return t ? [m, v, t[1], t[2]] : null; })
+    .filter(Boolean).sort((a, b) => b[1] - a[1]);
+}
+function malmiHtml(osat) {
+  const lista = malmipotentiaali(osat);
+  if (!lista.length) return "";
+  return `<div class="malmitieto"><div class="malmiotsikko">⛏ Mitä täältä voi löytää</div>` + lista.map(([m, , taso, sana]) =>
+    `<div class="malmirivi"><i style="background:${m.vari}"></i><span>${m.nimi}</span><span class="pisteet">${"●".repeat(taso)}<em>${"●".repeat(3 - taso)}</em></span><b>${sana}</b></div>`).join("") + `</div>`;
+}
+
 function naytaRuutu(ruutu, e, kiinnita = false) {
   const kor = $("korostus"), tieto = $("ruututieto");
   if (kiinnitettyRuutu && !kiinnita) return; // kosketuksen tietokortti pysyy, kunnes napautetaan muualle
@@ -252,6 +299,7 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
   const osat = koostumus(ruutu.r, ruutu.k);
   tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
     `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
+    + malmiHtml(osat)
     + (onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(`${ruutu.r},${ruutu.k}`);
       return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "")
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
@@ -285,7 +333,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=13").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=14").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
