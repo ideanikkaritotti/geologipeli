@@ -249,7 +249,6 @@ const MALMIT = [
   { id: "li", nimi: "Litium", vari: "#f0a6b8" },
   { id: "fosfaatti", nimi: "Fosfaatti", vari: "#d7a6e8" },
   { id: "fev", nimi: "Rauta ja vanadiini", vari: "#b5735a" },
-  { id: "talkki", nimi: "Talkki", vari: "#a9d6cf" },
   { id: "teoll", nimi: "Teollisuusmineraalit", vari: "#e3e3e3" },
   { id: "kivi", nimi: "Rakennuskivi", vari: "#bfae98" },
 ];
@@ -259,7 +258,7 @@ const KIVILAJIN_MALMI = {
   "Metabasaltti, vihreäkivi ja amfiboliitti": "kulta",
   "Kiilleliuske, fylliitti ja gneissi": "cuzn",
   "Gabro, anortosiitti ja peridotiitti": "nico",
-  "Serpentiniitti ja vuolukivi": "talkki",
+  "Serpentiniitti ja vuolukivi": "teoll",
   "Peridotiitti-gabro-kerrosintruusio": "cr",
   "Diabaasi ja gabro": "fev",
   "Karbonatiittikompleksi": "fosfaatti",
@@ -334,7 +333,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=27").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=28").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   await piirraLauta(kuva, data);
