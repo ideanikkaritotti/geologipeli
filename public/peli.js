@@ -333,7 +333,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=15").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=16").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
@@ -406,6 +406,7 @@ function piirraMalmikerros() {
   const himmennys = [0, 0.44, 0.14, 0];
   for (const avain of Object.keys(kivitiedot.ruudut)) {
     const [r, s] = avain.split(",").map(Number);
+    if (karttaData.ruudut[r]?.[s] === "." || karttaData.ruudut[r]?.[s] === undefined) continue;   // vain pelin maaruudut
     const paras = malmipotentiaali(koostumus(r, s)).find(([m]) => valitutMalmit.has(m.id));
     if (!paras) continue;
     const [m, , taso] = paras, x = s * RUUTU, y = r * RUUTU;
