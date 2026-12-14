@@ -165,30 +165,63 @@ ikkuna.addEventListener("wheel", (e) => {
   paivitaNakyma();
 }, { passive: false });
 
-let raahaus = null;
+// Geologinappulat on toistaiseksi piilotettu (käyttäjän pyyntö). Vaihda true, niin ne palaavat.
+const NAYTA_GEOLOGIT = false;
+if (!NAYTA_GEOLOGIT) $("pelaajakerros").hidden = true;
+
+// Osoittimet: hiiri, kynä ja sormet. Yksi sormi raahaa, kaksi sormea nipistää (zoom + siirto).
+// Napautus ilman liikettä: hiirellä siirtää geologin, kosketuksella näyttää ruudun tiedot.
+const osoittimet = new Map();
+let ele = null; // käynnissä oleva raahaus/nipistys
+function zoomaa(uusiZ, mx, my) {
+  uusiZ = Math.min(3, Math.max(0.1, uusiZ));
+  nakyma.x = mx - (mx - nakyma.x) * (uusiZ / nakyma.z);
+  nakyma.y = my - (my - nakyma.y) * (uusiZ / nakyma.z);
+  nakyma.z = uusiZ;
+}
+function aloitaEle() {
+  const r = ikkuna.getBoundingClientRect(), p = [...osoittimet.values()];
+  const kx = p.reduce((a, q) => a + q.x, 0) / p.length - r.left, ky = p.reduce((a, q) => a + q.y, 0) / p.length - r.top;
+  const etaisyys = p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
+  ele = { kx, ky, etaisyys, x: nakyma.x, y: nakyma.y, z: nakyma.z, liikkui: ele?.liikkui || p.length > 1, alku: ele?.alku || performance.now() };
+}
 ikkuna.addEventListener("pointerdown", (e) => {
-  raahaus = { sx: e.clientX, sy: e.clientY, x: nakyma.x, y: nakyma.y, liikkui: false };
   ikkuna.setPointerCapture(e.pointerId);
+  osoittimet.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  aloitaEle();
 });
 ikkuna.addEventListener("pointermove", (e) => {
-  naytaRuutu(ruutuKohdassa(e), e);
-  if (!raahaus) return;
-  const dx = e.clientX - raahaus.sx, dy = e.clientY - raahaus.sy;
-  if (Math.abs(dx) + Math.abs(dy) > 5) raahaus.liikkui = true;
-  if (raahaus.liikkui) { nakyma.x = raahaus.x + dx; nakyma.y = raahaus.y + dy; paivitaNakyma(); }
+  if (e.pointerType === "mouse") naytaRuutu(ruutuKohdassa(e), e);
+  if (!osoittimet.has(e.pointerId)) return;
+  osoittimet.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const r = ikkuna.getBoundingClientRect(), p = [...osoittimet.values()];
+  const kx = p.reduce((a, q) => a + q.x, 0) / p.length - r.left, ky = p.reduce((a, q) => a + q.y, 0) / p.length - r.top;
+  if (Math.abs(kx - ele.kx) + Math.abs(ky - ele.ky) > 6) ele.liikkui = true;
+  if (!ele.liikkui) return;
+  // siirto keskipisteen mukana, zoom sormien etäisyyden mukaan
+  nakyma.x = ele.x + (kx - ele.kx); nakyma.y = ele.y + (ky - ele.ky); nakyma.z = ele.z;
+  if (p.length > 1 && ele.etaisyys > 0) zoomaa(ele.z * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / ele.etaisyys, kx, ky);
+  paivitaNakyma();
 });
-ikkuna.addEventListener("pointerup", (e) => {
-  if (raahaus && !raahaus.liikkui && ws?.readyState === 1) {
-    const r = ikkuna.getBoundingClientRect();
+function lopetaOsoitin(e) {
+  if (!osoittimet.has(e.pointerId)) return;
+  osoittimet.delete(e.pointerId);
+  const napautus = e.type === "pointerup" && !ele.liikkui && osoittimet.size === 0 && performance.now() - ele.alku < 600;
+  if (napautus) {
     const ruutu = ruutuKohdassa(e);
-    if (ruutu) {
-      const x = (REUNA + (ruutu.k + 0.5) * RUUTU) / kuva.width;
-      const y = (REUNA + (ruutu.r + 0.5) * RUUTU) / kuva.height;
-      ws.send(JSON.stringify({ tyyppi: "liiku", x, y }));
-    }
+    if (e.pointerType === "mouse") { if (NAYTA_GEOLOGIT) siirraGeologi(ruutu); }
+    else naytaRuutu(ruutu, e, true); // kosketus: tietokortti, josta voi siirtää geologin
   }
-  raahaus = null;
-});
+  if (osoittimet.size) aloitaEle(); else ele = null;
+}
+ikkuna.addEventListener("pointerup", lopetaOsoitin);
+ikkuna.addEventListener("pointercancel", lopetaOsoitin);
+function siirraGeologi(ruutu) {
+  if (!ruutu || ws?.readyState !== 1) return;
+  const x = (REUNA + (ruutu.k + 0.5) * RUUTU) / kuva.width;
+  const y = (REUNA + (ruutu.r + 0.5) * RUUTU) / kuva.height;
+  ws.send(JSON.stringify({ tyyppi: "liiku", x, y }));
+}
 // --- Lautaruudukko ---
 let lauta = null;
 function ruutuKohdassa(e) {
@@ -205,8 +238,12 @@ function ruudunNimi(r, k) {
   // Iso ruutu kirjain+numero (esim. D7), pieni ruutu 1–9 sen sisällä
   return `${String.fromCharCode(65 + Math.floor(k / lauta.iso))}${Math.floor(r / lauta.iso) + 1}.${(r % lauta.iso) * lauta.iso + (k % lauta.iso) + 1}`;
 }
-function naytaRuutu(ruutu, e) {
+let kiinnitettyRuutu = null;
+function naytaRuutu(ruutu, e, kiinnita = false) {
   const kor = $("korostus"), tieto = $("ruututieto");
+  if (kiinnitettyRuutu && !kiinnita) return; // kosketuksen tietokortti pysyy, kunnes napautetaan muualle
+  tieto.classList.toggle("kiinnitetty", kiinnita);
+  kiinnitettyRuutu = kiinnita ? ruutu : null;
   if (!ruutu) { kor.style.display = "none"; tieto.hidden = true; return; }
   kor.style.display = "block";
   kor.style.left = REUNA + ruutu.k * RUUTU + "px"; kor.style.top = REUNA + ruutu.r * RUUTU + "px";
@@ -220,8 +257,16 @@ function naytaRuutu(ruutu, e) {
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
     `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("");
+  if (kiinnita) {
+    if (NAYTA_GEOLOGIT) tieto.insertAdjacentHTML("beforeend", `<button id="siirratanne">Siirrä geologi tähän</button>`);
+    if (NAYTA_GEOLOGIT) $("siirratanne").onclick = () => { siirraGeologi(ruutu); naytaRuutu(null, null, true); };
+    tieto.style.left = tieto.style.top = "";
+    return;
+  }
   const r = $("peli").getBoundingClientRect();
-  tieto.style.left = e.clientX - r.left + 16 + "px"; tieto.style.top = e.clientY - r.top + 18 + "px";
+  const x = e.clientX - r.left + 16, y = e.clientY - r.top + 18;
+  tieto.style.left = Math.min(x, r.width - tieto.offsetWidth - 8) + "px";
+  tieto.style.top = Math.min(y, r.height - tieto.offsetHeight - 8) + "px";
 }
 ikkuna.addEventListener("pointerleave", () => naytaRuutu(null));
 
