@@ -23,7 +23,7 @@ const VARIT = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4",
 // --- Pörssi: malmien hinnat kehittyvät vuodenvaihteessa Galtonin laudan mukaan ---
 // Pallo putoaa RIVIT nastariviä; jokaisella rivillä 50/50 vasemmalle tai oikealle.
 // Oikealle-askelten määrä = kouru, eli muutos noudattaa binomijakaumaa (≈ normaalijakauma).
-const KOURUT = [-50, -25, -15, -10, 0, 10, 15, 25, 50, 100];
+const KOURUT = [-50, -25, -15, -5, 0, 10, 15, 25, 50, 100];
 const RIVIT = KOURUT.length - 1;
 const MALMIHINNAT = { kulta: 1200, nico: 420, cr: 260, cuzn: 300, li: 340, fosfaatti: 150, fev: 110, teoll: 70, kivi: 40 };
 const HISTORIA = 40;          // montako vuotta kurssihistoriaa säilytetään

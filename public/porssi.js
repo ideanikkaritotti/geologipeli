@@ -3,7 +3,7 @@
 // Käyttää peli.js:n MALMIT-listaa (nimet, värit, arvojärjestys) ja ws-yhteyttä.
 
 let porssi = null;
-let kourut = [-50, -25, -15, -10, 0, 10, 15, 25, 50, 100];
+let kourut = [-50, -25, -15, -5, 0, 10, 15, 25, 50, 100];
 let animaatioKaynnissa = false;
 
 const euroa = (h) => h.toLocaleString("fi-FI") + " €";
