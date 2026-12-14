@@ -331,7 +331,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=19").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=20").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
@@ -339,10 +339,13 @@ Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuis
   for (const y of kivet.yksikot) {
     const li = document.createElement("li");
     li.innerHTML = `<i style="background:${y.vari}"></i>${y.nimi}`;
+    const i = $("selitelista").children.length;
+    li.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") korostaKivilaji(i); });
+    li.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") korostaKivilaji(-1); });
+    li.addEventListener("click", (e) => { if (e.pointerType !== "mouse") korostaKivilaji(korostettuKivi === i ? -1 : i); });
     $("selitelista").appendChild(li);
   }
   await piirraLauta(kuva, data);
-  piirraKivikerros(data);
   karttaData = data; rakennaMalmilista(); piirraMalmikerros();
   kaynnista();
 });
@@ -364,22 +367,30 @@ function koostumus(r, k) {
   return (kivitiedot.ruudut[`${r},${k}`] || []).map(([i, p]) => [kivitiedot.yksikot[i], p]);
 }
 
-// "Geologin silmät": kallioperä 2 km:n tarkkuudella kuvituksen päällä
-function piirraKivikerros(data) {
+// Kivilajin korostus: kun selitteen kivilajin päällä on hiiri (tai sitä napautetaan),
+// kartalla näytetään vain kyseisen kivilajin alueet; muut korostukset (puistot, malmit, kaupungit) piiloon.
+let pohjakuva = null, korostettuKivi = -1;
+lataaKuva("pohjakartta.webp").then((k) => { pohjakuva = k; });
+function korostaKivilaji(i) {
+  if (i === korostettuKivi) return;
+  korostettuKivi = i;
   const k = $("kivikerros");
+  document.querySelectorAll("#selitelista li").forEach((li, j) => li.classList.toggle("valittu", j === i));
+  kartta.classList.toggle("kivikorostus", i >= 0);
+  k.hidden = i < 0 || !pohjakuva || !karttaData;
+  if (k.hidden) return;
   k.width = kuva.width; k.height = kuva.height;
-  const c = k.getContext("2d");
+  const c = k.getContext("2d"), W = karttaData.km.leveys * KM, H = karttaData.km.korkeus * KM;
   c.translate(REUNA, REUNA);
-  const px = kivitiedot.kivikartta_res * KM;
-  for (let y = 0; y < kivitiedot.kivikartta.length; y++) {
-    const rivi = kivitiedot.kivikartta[y];
-    for (let x = 0; x < rivi.length; x++) {
-      const t = rivi[x]; if (t === ".") continue;
-      c.fillStyle = kivitiedot.yksikot[t.charCodeAt(0) - 97].vari; c.fillRect(x * px, y * px, px, px);
-    }
-  }
-  c.strokeStyle = "rgba(30,22,14,.5)"; c.lineWidth = 1;
-  for (let r = 0; r < data.rivit; r++) for (let s = 0; s < data.sarakkeet; s++) if (data.ruudut[r][s] !== ".") c.strokeRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
+  c.drawImage(pohjakuva, 0, 0, W, H);                       // puhdas pohja ilman merkintöjä
+  c.fillStyle = "rgba(14,10,6,.68)"; c.fillRect(0, 0, W, H);
+  const px = kivitiedot.kivikartta_res * KM, merkki = String.fromCharCode(97 + i), alue = new Path2D();
+  kivitiedot.kivikartta.forEach((rivi, y) => { for (let x = 0; x < rivi.length; x++) if (rivi[x] === merkki) alue.rect(x * px, y * px, px, px); });
+  c.save(); c.clip(alue); c.drawImage(pohjakuva, 0, 0, W, H);   // kivilajin alueet täysin kirkkaina
+  c.fillStyle = kivitiedot.yksikot[i].vari; c.globalAlpha = 0.3; c.fillRect(0, 0, W, H); c.restore();
+  c.strokeStyle = "rgba(255,240,200,.12)"; c.lineWidth = 1;    // ruudukko suunnistamisen tueksi
+  for (let r = 0; r < karttaData.rivit; r++) for (let s = 0; s < karttaData.sarakkeet; s++)
+    if (karttaData.ruudut[r][s] !== ".") c.strokeRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
 }
 // --- Malmisuodatin: korostaa ruudut, joista valittuja malmeja voi löytyä ---
 let karttaData = null;
@@ -433,7 +444,6 @@ function piirraMalmikerros() {
 $("malmityhjenna").addEventListener("click", () => { valitutMalmit.clear(); rakennaMalmilista(); piirraMalmikerros(); });
 rakennaMalmilista();
 
-$("geologinsilmat").addEventListener("change", (e) => { $("kivikerros").hidden = !e.target.checked; });
 
 function kaynnista() {
   if (NAYTA_ALOITUS) return;
