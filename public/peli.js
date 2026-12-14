@@ -252,8 +252,8 @@ const MALMIT = [
   { id: "teoll", nimi: "Teollisuusmineraalit", vari: "#e3e3e3" },
   { id: "kivi", nimi: "Rakennuskivi", vari: "#bfae98" },
 ];
-// Kivilaji -> malmi. Puuttuvat kivilajit (granodioriitti, pohjagneissi, diabaasi, jotuninen
-// hiekkakivi, Kaledonidit) ovat tyhjiä; pohjagneissi antaa rakennuskiveä tasoittamaan Lappia. Paino 3: taso määräytyy kivilajin osuudesta ruudussa
+// Kivilaji -> malmi. Puuttuvat kivilajit (diabaasi, jotuninen
+// hiekkakivi, Kaledonidien emäksinen syväkivi) ovat tyhjiä; pohjagneissi antaa rakennuskiveä tasoittamaan Lappia. Paino 3: taso määräytyy kivilajin osuudesta ruudussa
 // (≥ 50 % runsaasti, ≥ 20 % kohtalaisesti, ≥ 5 % vähän).
 const KIVILAJIN_MALMI = {
   "Metabasaltti, vihreäkivi ja amfiboliitti": "kulta",
@@ -267,6 +267,8 @@ const KIVILAJIN_MALMI = {
   "Rapakivigraniitti ja kvartsiporfyyri": "kivi",
   "Kvartsiitti": "teoll",
   "Pohjagneissi ja granuliitti": "kivi",
+  "Granodioriitti ja kvartsidioriitti": "kivi",
+  "Kaledonidien kivilajit": "cuzn",
 };
 const MALMIPOTENTIAALI = Object.fromEntries(Object.entries(KIVILAJIN_MALMI).map(([k, m]) => [k, { [m]: 3 }]));
 const TASOT = [[1.5, 3, "runsaasti"], [0.6, 2, "kohtalaisesti"], [0.15, 1, "vähän"]];
@@ -331,7 +333,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=22").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=23").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   await piirraLauta(kuva, data);

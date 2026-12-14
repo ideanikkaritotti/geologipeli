@@ -53,6 +53,9 @@ YKSIKOT = [
     ("Pohjagneissi ja granuliitti", [(240, 211, 128), (236, 208, 126), (237, 209, 123), (240, 210, 125), (242, 210, 124)]),
 ]
 
+# Pienet malmikivet (emäksinen syväkivi Kaledonideissa, serpentiniitti, karbonatiitti)
+HARVINAISET = (1, 9, 14)
+
 def aika(t, viesti): print(f"{time.time() - t:6.1f}s {viesti}", flush=True)
 
 def tyylittele(rgb):
@@ -70,6 +73,48 @@ def rasteroi(polyt, arvo=255, leveys=None):
         d.polygon([(x * P, y * P) for x, y in p[0]], fill=arvo)
         for reika in p[1:]: d.polygon([(x * P, y * P) for x, y in reika], fill=0)
     return np.asarray(im) > 0
+
+def etaisyys(f, c): return np.sqrt(((f - np.array(c, np.float32)) ** 2).sum(-1))
+def poista_pienet(m, minimi):
+    lab, n = ndimage.label(m)
+    if not n: return m
+    koot = ndimage.sum(m, lab, range(1, n + 1))
+    return np.isin(lab, 1 + np.flatnonzero(koot >= minimi))
+def erikoisalueet(f, suomi):
+    """Pienet tai kuvioidut selitteen yksiköt, jotka k-means ja pehmennys hukkaavat
+    (indeksit YKSIKOT-listaan). Palauttaa {yksikkö: maski} levitysjärjestyksessä."""
+    H, W = f.shape[:2]
+    E = E0 + (np.arange(W) + .5)[None, :] / P; N = N1 - (np.arange(H) + .5)[:, None] / P
+    lum = f.mean(-1); sat = f.max(-1) - f.min(-1)
+    tulos = {}
+    # Serpentiniitti: violetti
+    m = ((etaisyys(f, (167, 85, 169)) < 50) | (etaisyys(f, (195, 144, 192)) < 26)) & suomi
+    tulos[9] = ndimage.binary_dilation(ndimage.binary_opening(m, iterations=1), iterations=1) & suomi
+    # Diabaasi: tumman ruskea (paksut alueet, ei musteviivoja)
+    m = (etaisyys(f, (109, 81, 69)) < 32) & (f[..., 0] - f[..., 2] > 22) & suomi
+    m = ndimage.binary_opening(m, iterations=3)
+    tulos[2] = ndimage.binary_dilation(m, iterations=1) & suomi
+    # Karbonatiitti (Siilinjärvi): musta, valkopilkullinen, leveä alue
+    # Siilinjärven karbonatiitti on kapea kaista (n. 2 km): tunnistetaan tummista pikseleistä
+    # sen tunnetun sijainnin ympäriltä (KKJ n. 3536 E, 7006 N), jotta musteviivat eivät sekoitu.
+    ikkuna = (np.abs(E - 3536) < 6) & (np.abs(N - 7006) < 12)
+    m = ndimage.binary_closing((lum < 120) & ikkuna, iterations=4)
+    m = poista_pienet(ndimage.binary_opening(m, iterations=3) & suomi, 150)
+    # Sokli: vaaleanpunainen pyöreä alue itä-Lapissa (postkaledoninen alkalikivi ja karbonatiitti)
+    pinkki = (etaisyys(f, (218, 165, 178)) < 40) & (f[..., 0] - f[..., 1] > 30) & (f[..., 2] > f[..., 1] + 4) & suomi
+    sokli = pinkki & (E > 3500) & (N > 7400)
+    sokli = poista_pienet(ndimage.binary_opening(sokli, iterations=2), 500)
+    tulos[14] = m | ndimage.binary_closing(sokli, iterations=4) & suomi
+    # Jotuninen: vaaleanpunaiset raidat etelämpänä (Satakunta, Muhos, Ahvenanmaa ym.)
+    jot = pinkki & (N < 7300)
+    jot = ndimage.binary_opening(jot, iterations=1)
+    jot = ndimage.binary_closing(jot, iterations=14) & suomi
+    jot = poista_pienet(ndimage.binary_opening(jot, iterations=6), 1500)
+    tulos[3] = jot
+    # Emäksinen syväkivi Kaledonideissa: ristiviivoitettu pieni alue Halti-Saanan rajalla
+    # (KKJ n. 3276 E, 7700 N); valtaosa siitä on Norjan puolella.
+    tulos[1] = (np.hypot(E - 3276.2, N - 7700.0) < 1.9) & suomi
+    return {k: tulos[k] for k in (3, 2, 9, 14, 1)}
 
 def main(skannaus, kohde):
     t = time.time()
@@ -188,6 +233,8 @@ def main(skannaus, kohde):
     yref = np.array(yref, np.float32)
     yks_k = np.array([yidx[((yref - c) ** 2).sum(-1).argmin()] for c in yh])  # klusteri -> yksikkö
     yks = yks_k[lab].astype(np.int16)
+    for i, alue in erikoisalueet(f, suomi).items():   # kuvioidut ja pienet yksiköt (vain pelidataan)
+        yks[alue & ~vesi] = i
     yks[~suomi] = -1
     # Järvien alle päätellään kallioperä: lähimmän kivilajin arvo (laskettu 2 px/km -tarkkuudella)
     S = P // 2
@@ -208,9 +255,14 @@ def main(skannaus, kohde):
             b = blok[blok >= 0]
             if b.size < 0.05 * R * R: continue
             m = np.bincount(b, minlength=len(YKSIKOT)) / b.size
+            # Harvinaiset malmikivet (pienet esiintymät) pidetään mukana jo 0,5 %:sta alkaen
+            # vähintään 5 %:n osuudella, jotta niiden malmit näkyvät pelissä.
+            harv = {i: max(m[i] * 100, 5.0) for i in HARVINAISET if m[i] >= 0.005}
+            for i in harv: m[i] = 0
             m[m < 0.02] = 0                       # alle 2 %:n rippeet pois
-            m[np.argsort(-m)[3:]] = 0             # korkeintaan 3 kivilajia ruutua kohden
-            m = m / m.sum() * 100                 # yhteensä tasan 100 %
+            m[np.argsort(-m)[3 - len(harv):]] = 0 # korkeintaan 3 kivilajia ruutua kohden
+            m = m / m.sum() * (100 - sum(harv.values()))   # yhteensä tasan 100 %
+            for i, v in harv.items(): m[i] = v
             pros = np.floor(m).astype(int)
             for i in np.argsort(-(m - pros))[:100 - pros.sum()]: pros[i] += 1   # suurimmat jakojäännökset
             osat = [[int(i), int(v)] for i, v in enumerate(pros) if v > 0]
