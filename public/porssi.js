@@ -59,6 +59,8 @@ function vuodenvaihde(v) {
   if (v.kourut) kourut = v.kourut;
   animaatioKaynnissa = true;
   $("vuosinappi").disabled = true;
+  clearTimeout(vuodenvaihde.sulku);   // edellisen vuoden sulkuajastin ei saa piilottaa uutta animaatiota
+  cancelAnimationFrame(vuodenvaihde.kehys);
   const ikkuna = $("galton"), cv = $("galtonkangas"), tulokset = $("galtontulokset");
   $("galtonotsikko").textContent = `Vuodenvaihde: vuosi ${v.porssi.vuosi} alkaa`;
   tulokset.innerHTML = "";
@@ -136,14 +138,13 @@ function vuodenvaihde(v) {
 
   const alku = performance.now();
   function kehys(nyt) {
-    if (!piirra(nyt - alku)) return requestAnimationFrame(kehys);
+    if (!piirra(nyt - alku)) { vuodenvaihde.kehys = requestAnimationFrame(kehys); return; }
     // valmis: päivitä pörssi ja sulje hetken päästä
     animaatioKaynnissa = false;
     asetaPorssi(v.porssi);
     $("vuosinappi").disabled = false;
-    clearTimeout(vuodenvaihde.sulku);
     vuodenvaihde.sulku = setTimeout(() => { $("galton").hidden = true; }, 7000);
   }
-  requestAnimationFrame(kehys);
+  vuodenvaihde.kehys = requestAnimationFrame(kehys);
 }
 $("galtonsulje").addEventListener("click", () => { if (!animaatioKaynnissa) $("galton").hidden = true; });
