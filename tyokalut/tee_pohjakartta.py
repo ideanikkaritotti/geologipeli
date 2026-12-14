@@ -188,10 +188,18 @@ def main(skannaus, kohde):
     yref = np.array(yref, np.float32)
     yks_k = np.array([yidx[((yref - c) ** 2).sum(-1).argmin()] for c in yh])  # klusteri -> yksikkö
     yks = yks_k[lab].astype(np.int16)
-    yks[vesi] = len(YKSIKOT)          # järvi
     yks[~suomi] = -1
+    # Järvien alle päätellään kallioperä: lähimmän kivilajin arvo (laskettu 2 px/km -tarkkuudella)
+    S = P // 2
+    pien = yks[::S, ::S].copy()
+    pien[vesi[::S, ::S]] = -1
+    _, ind = ndimage.distance_transform_edt(pien < 0, return_indices=True)
+    tayte = pien[ind[0], ind[1]]; del ind
+    jy, jx = np.nonzero(vesi & suomi)
+    yks[jy, jx] = tayte[np.minimum(jy // S, tayte.shape[0] - 1), np.minimum(jx // S, tayte.shape[1] - 1)]
+    del jy, jx, tayte, pien
     tiedot = {"yksikot": [{"nimi": n, "vari": "#%02x%02x%02x" % tuple(int(v) for v in tyylittele(np.array(cs[0], np.float32)))}
-                          for n, cs in YKSIKOT] + [{"nimi": "Järvi", "vari": "#76a6a0"}],
+                          for n, cs in YKSIKOT],
               "ruudut": {}}
     R = 20 * P
     for r in range(H // R):
@@ -199,12 +207,16 @@ def main(skannaus, kohde):
             blok = yks[r * R:(r + 1) * R, c * R:(c + 1) * R]
             b = blok[blok >= 0]
             if b.size < 0.05 * R * R: continue
-            m = np.bincount(b, minlength=len(YKSIKOT) + 1) / b.size
-            osat = [[int(i), round(float(v) * 100)] for i, v in enumerate(m) if v >= 0.02]
+            m = np.bincount(b, minlength=len(YKSIKOT)) / b.size
+            m[m < 0.02] = 0                       # alle 2 %:n rippeet pois
+            m = m / m.sum() * 100                 # yhteensä tasan 100 %
+            pros = np.floor(m).astype(int)
+            for i in np.argsort(-(m - pros))[:100 - pros.sum()]: pros[i] += 1   # suurimmat jakojäännökset
+            osat = [[int(i), int(v)] for i, v in enumerate(pros) if v > 0]
             tiedot["ruudut"][f"{r},{c}"] = sorted(osat, key=lambda x: -x[1])
     # 2 km:n kivikartta Geologin silmät -näkymään (enemmistö 16x16 pikselin lohkosta)
     B = 2 * P
-    merk = "abcdefghijklmnopq"
+    merk = "abcdefghijklmnop"
     rivit = []
     for y in range(H // B):
         blok = yks[y * B:(y + 1) * B].reshape(B, W // B, B).transpose(1, 0, 2).reshape(W // B, -1)
