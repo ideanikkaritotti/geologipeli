@@ -239,38 +239,35 @@ function ruudunNimi(r, k) {
   return `${String.fromCharCode(65 + Math.floor(k / lauta.iso))}${Math.floor(r / lauta.iso) + 1}.${(r % lauta.iso) * lauta.iso + (k % lauta.iso) + 1}`;
 }
 let kiinnitettyRuutu = null;
-// --- Malmipotentiaali: mitä kustakin kivilajista voi löytyä (painot 0–3) ---
+// --- Malmipotentiaali: jokaisesta kivilajista voi löytyä vain yhtä malmia (tai ei mitään) ---
 const MALMIT = [
   { id: "kulta", nimi: "Kulta", vari: "#f2c94c" },
   { id: "cuzn", nimi: "Kupari ja sinkki", vari: "#d9824a" },
-  { id: "ni", nimi: "Nikkeli (+ kupari, platinametallit)", vari: "#9fc7a0" },
+  { id: "nico", nimi: "Nikkeli ja koboltti", vari: "#9fc7a0" },
   { id: "cr", nimi: "Kromi", vari: "#8fb3d9" },
   { id: "fev", nimi: "Rauta ja vanadiini", vari: "#b5735a" },
-  { id: "u", nimi: "Uraani", vari: "#c6e85a" },
-  { id: "pree", nimi: "Fosfaatti ja harvinaiset maametallit", vari: "#d7a6e8" },
-  { id: "li", nimi: "Litium (+ tina, tantaali)", vari: "#f0a6b8" },
-  { id: "snzn", nimi: "Tina ja sinkki", vari: "#c8c8c8" },
-  { id: "talkki", nimi: "Talkki ja vuolukivi", vari: "#a9d6cf" },
+  { id: "fosfaatti", nimi: "Fosfaatti", vari: "#d7a6e8" },
+  { id: "li", nimi: "Litium", vari: "#f0a6b8" },
+  { id: "talkki", nimi: "Talkki", vari: "#a9d6cf" },
+  { id: "teoll", nimi: "Teollisuusmineraalit", vari: "#e3e3e3" },
   { id: "kivi", nimi: "Rakennuskivi", vari: "#bfae98" },
 ];
-const MALMIPOTENTIAALI = {
-  "Kaledonidien kivilajit": { kivi: 1 },
-  "Emäksinen syväkivi (Kaledonidit)": { kivi: 1 },
-  "Diabaasi": { kivi: 2 },
-  "Jotuninen savi- ja hiekkakivi": { u: 2 },
-  "Rapakivigraniitti ja kvartsiporfyyri": { snzn: 1, kivi: 2 },
-  "Gabro-anortosiitti ja diabaasi": { fev: 3 },
-  "Graniitti": { u: 2, li: 2, kivi: 2 },
-  "Granodioriitti ja kvartsidioriitti": { kivi: 2 },
-  "Gabro, anortosiitti ja peridotiitti": { ni: 3 },
-  "Serpentiniitti ja vuolukivi": { ni: 2, cuzn: 1.5, talkki: 3 },
-  "Metabasaltti, vihreäkivi ja amfiboliitti": { kulta: 3, cuzn: 2 },
-  "Kiilleliuske, fylliitti ja gneissi": { kulta: 2, cuzn: 3 },
-  "Kvartsiitti": { kulta: 1, fev: 1.5, u: 1.5 },
-  "Peridotiitti-gabro-kerrosintruusio": { ni: 3, cr: 3, fev: 2 },
-  "Karbonatiittikompleksi": { pree: 3 },
-  "Pohjagneissi ja granuliitti": { u: 1.5, kivi: 1 },
+// Kivilaji -> malmi. Puuttuvat kivilajit (granodioriitti, pohjagneissi, diabaasi, jotuninen
+// hiekkakivi, Kaledonidit) ovat tyhjiä. Paino 3: taso määräytyy kivilajin osuudesta ruudussa
+// (≥ 50 % runsaasti, ≥ 20 % kohtalaisesti, ≥ 5 % vähän).
+const KIVILAJIN_MALMI = {
+  "Metabasaltti, vihreäkivi ja amfiboliitti": "kulta",
+  "Kiilleliuske, fylliitti ja gneissi": "cuzn",
+  "Gabro, anortosiitti ja peridotiitti": "nico",
+  "Serpentiniitti ja vuolukivi": "talkki",
+  "Peridotiitti-gabro-kerrosintruusio": "cr",
+  "Gabro-anortosiitti ja diabaasi": "fev",
+  "Karbonatiittikompleksi": "fosfaatti",
+  "Graniitti": "li",
+  "Rapakivigraniitti ja kvartsiporfyyri": "kivi",
+  "Kvartsiitti": "teoll",
 };
+const MALMIPOTENTIAALI = Object.fromEntries(Object.entries(KIVILAJIN_MALMI).map(([k, m]) => [k, { [m]: 3 }]));
 const TASOT = [[1.5, 3, "runsaasti"], [0.6, 2, "kohtalaisesti"], [0.15, 1, "vähän"]];
 // Ruudun malmipotentiaali kivilajiosuuksilla painotettuna: [[malmi, pisteet 0–3, taso, sana]]
 function malmipotentiaali(osat) {
@@ -333,7 +330,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=16").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=17").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
@@ -385,7 +382,7 @@ function piirraKivikerros(data) {
 }
 // --- Malmisuodatin: korostaa ruudut, joista valittuja malmeja voi löytyä ---
 let karttaData = null;
-const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]"));
+const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]").filter((id) => MALMIT.some((m) => m.id === id)));
 function rakennaMalmilista() {
   $("malmilista").innerHTML = MALMIT.map((m) =>
     `<li><label class="valinta"><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><i style="background:${m.vari}"></i>${m.nimi}</label></li>`).join("");
