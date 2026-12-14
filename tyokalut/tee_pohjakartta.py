@@ -35,12 +35,10 @@ PERHEET = {
 # Karttaselitteen yksiköt (värit mitattu skannauksen selitteestä). Samanväriset yksiköt on
 # yhdistetty, koska niitä ei voi erottaa pelkän värin perusteella.
 YKSIKOT = [
-    ("Kaledonidien kivilajit", [(218, 165, 178), (214, 165, 176), (211, 163, 173), (207, 161, 169)]),
-    ("Emäksinen syväkivi (Kaledonidit)", [(168, 132, 139)]),
-    ("Diabaasi", [(109, 81, 69)]),
+    ("Kaledonidien kivilajit", [(218, 165, 178), (214, 165, 176), (211, 163, 173), (207, 161, 169), (168, 132, 139)]),   # sis. emäksisen syväkiven
     ("Jotuninen savi- ja hiekkakivi", [(192, 162, 166), (184, 161, 164)]),
     ("Rapakivigraniitti ja kvartsiporfyyri", [(225, 100, 112), (212, 100, 109)]),
-    ("Gabro-anortosiitti ja diabaasi", [(159, 145, 134)]),
+    ("Diabaasi ja gabro", [(159, 145, 134), (109, 81, 69)]),   # gabro-anortosiitti + postjotuninen diabaasi
     ("Graniitti", [(233, 131, 109)]),
     ("Granodioriitti ja kvartsidioriitti", [(228, 166, 125)]),
     ("Gabro, anortosiitti ja peridotiitti", [(152, 94, 67)]),
@@ -53,8 +51,8 @@ YKSIKOT = [
     ("Pohjagneissi ja granuliitti", [(240, 211, 128), (236, 208, 126), (237, 209, 123), (240, 210, 125), (242, 210, 124)]),
 ]
 
-# Pienet malmikivet (emäksinen syväkivi Kaledonideissa, serpentiniitti, karbonatiitti)
-HARVINAISET = (1, 9, 14)
+# Pienet malmikivet (serpentiniitti, karbonatiitti)
+HARVINAISET = (7, 12)
 
 def aika(t, viesti): print(f"{time.time() - t:6.1f}s {viesti}", flush=True)
 
@@ -89,11 +87,11 @@ def erikoisalueet(f, suomi):
     tulos = {}
     # Serpentiniitti: violetti
     m = ((etaisyys(f, (167, 85, 169)) < 50) | (etaisyys(f, (195, 144, 192)) < 26)) & suomi
-    tulos[9] = ndimage.binary_dilation(ndimage.binary_opening(m, iterations=1), iterations=1) & suomi
+    tulos[7] = ndimage.binary_dilation(ndimage.binary_opening(m, iterations=1), iterations=1) & suomi
     # Diabaasi: tumman ruskea (paksut alueet, ei musteviivoja)
     m = (etaisyys(f, (109, 81, 69)) < 32) & (f[..., 0] - f[..., 2] > 22) & suomi
     m = ndimage.binary_opening(m, iterations=3)
-    tulos[2] = ndimage.binary_dilation(m, iterations=1) & suomi
+    tulos[3] = ndimage.binary_dilation(m, iterations=1) & suomi
     # Karbonatiitti (Siilinjärvi): musta, valkopilkullinen, leveä alue
     # Siilinjärven karbonatiitti on kapea kaista (n. 2 km): tunnistetaan tummista pikseleistä
     # sen tunnetun sijainnin ympäriltä (KKJ n. 3536 E, 7006 N), jotta musteviivat eivät sekoitu.
@@ -104,17 +102,14 @@ def erikoisalueet(f, suomi):
     pinkki = (etaisyys(f, (218, 165, 178)) < 40) & (f[..., 0] - f[..., 1] > 30) & (f[..., 2] > f[..., 1] + 4) & suomi
     sokli = pinkki & (E > 3500) & (N > 7400)
     sokli = poista_pienet(ndimage.binary_opening(sokli, iterations=2), 500)
-    tulos[14] = m | ndimage.binary_closing(sokli, iterations=4) & suomi
+    tulos[12] = m | ndimage.binary_closing(sokli, iterations=4) & suomi
     # Jotuninen: vaaleanpunaiset raidat etelämpänä (Satakunta, Muhos, Ahvenanmaa ym.)
     jot = pinkki & (N < 7300)
     jot = ndimage.binary_opening(jot, iterations=1)
     jot = ndimage.binary_closing(jot, iterations=14) & suomi
     jot = poista_pienet(ndimage.binary_opening(jot, iterations=6), 1500)
-    tulos[3] = jot
-    # Emäksinen syväkivi Kaledonideissa: ristiviivoitettu pieni alue Halti-Saanan rajalla
-    # (KKJ n. 3276 E, 7700 N); valtaosa siitä on Norjan puolella.
-    tulos[1] = (np.hypot(E - 3276.2, N - 7700.0) < 1.9) & suomi
-    return {k: tulos[k] for k in (3, 2, 9, 14, 1)}
+    tulos[1] = jot
+    return {k: tulos[k] for k in (1, 3, 7, 12)}
 
 def main(skannaus, kohde):
     t = time.time()
@@ -269,7 +264,7 @@ def main(skannaus, kohde):
             tiedot["ruudut"][f"{r},{c}"] = sorted(osat, key=lambda x: -x[1])
     # 2 km:n kivikartta Geologin silmät -näkymään (enemmistö 16x16 pikselin lohkosta)
     B = 2 * P
-    merk = "abcdefghijklmnop"
+    merk = "abcdefghijklmn"
     rivit = []
     for y in range(H // B):
         blok = yks[y * B:(y + 1) * B].reshape(B, W // B, B).transpose(1, 0, 2).reshape(W // B, -1)

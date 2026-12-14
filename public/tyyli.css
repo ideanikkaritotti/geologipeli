@@ -43,6 +43,11 @@ small { color: #555; }
 #kartta.kivikorostus #malmikerros { display: none; }
 #selitelista li { padding: 1px 4px; margin-left: -4px; border-radius: 5px; display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
 #selitelista .kivinimi { display: flex; gap: .35rem; align-items: center; cursor: pointer; }
+#selitelista li.malmiryhma { display: block; margin: .45rem 0 .1rem -4px; padding: .15rem 4px; border-top: 1px solid var(--lasireuna); }
+#selitelista li.malmiryhma:first-child { border-top: 0; margin-top: 0; }
+#selitelista li.malmiryhma label { display: flex; gap: .4rem; align-items: center; cursor: pointer; font-size: .9rem; }
+#selitelista li.malmiryhma input { margin: 0; accent-color: #d98a3a; }
+#selitelista li.kivirivi-selite { display: block; padding-left: 1.4rem; }
 #selitelista .malmivalinta { display: flex; gap: .25rem; align-items: center; justify-content: flex-end; font-size: .8rem; color: #ffd98a; cursor: pointer; white-space: nowrap; }
 #selitelista .malmivalinta input { margin: 0; accent-color: #d98a3a; }
 #selitelista .malmivalinta.tyhja { color: inherit; opacity: .4; cursor: default; }
