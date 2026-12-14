@@ -10,6 +10,7 @@ const KIVET = {
   E: { nimi: "Emäksiset kivet", vari: "#86604a" },
   P: { nimi: "Pohjagneissi", vari: "#e9cf8c" },
   K: { nimi: "Kvartsiitti", vari: "#9893b0" },
+  w: { nimi: "Järvi", vari: "#76a6a0" },
 };
 
 const KM = 4;          // pikseliä per kilometri (pohjakartta.webp on 4 px/km)

@@ -53,8 +53,13 @@ small { color: #555; }
 #tilavalo { width: 8px; height: 8px; border-radius: 50%; background: #e0a030; }
 #tilapilleri.yhdistetty #tilavalo { background: #6cc46c; }
 #tila { opacity: .75; }
-#ruututieto { position: absolute; pointer-events: none; padding: .25rem .55rem; border-radius: 8px; font-size: .8rem; white-space: nowrap; z-index: 5; }
-#ruututieto i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; border: 1px solid #0006; }
+#ruututieto { position: absolute; pointer-events: none; padding: .4rem .6rem .45rem; border-radius: 10px; font-size: .78rem; white-space: nowrap; z-index: 5; min-width: 220px; }
+.ruutuotsikko { font-weight: 700; margin-bottom: .25rem; }
+.kivirivi { display: grid; grid-template-columns: 12px 1fr 60px 36px; gap: .4rem; align-items: center; line-height: 1.55; }
+.kivirivi b { text-align: right; font-weight: 600; }
+.palkki { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.palkki span { display: block; height: 100%; }
+#ruututieto i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #0006; }
 #pallot { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 10px; z-index: 4; }
 .pallo-nappi { position: relative; width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; transition: transform .12s, background .12s; }
 .pallo-nappi:hover { background: rgba(28, 22, 16, .8); transform: scale(1.06); }

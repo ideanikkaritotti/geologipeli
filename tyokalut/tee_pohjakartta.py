@@ -32,6 +32,27 @@ PERHEET = {
     "pohjagneissi": [(242, 210, 125)], "kvartsiitti": [(161, 200, 205), (75, 177, 195)],
 }
 
+# Karttaselitteen yksiköt (värit mitattu skannauksen selitteestä). Samanväriset yksiköt on
+# yhdistetty, koska niitä ei voi erottaa pelkän värin perusteella.
+YKSIKOT = [
+    ("Kaledonidien kivilajit", [(218, 165, 178), (214, 165, 176), (211, 163, 173), (207, 161, 169)]),
+    ("Emäksinen syväkivi (Kaledonidit)", [(168, 132, 139)]),
+    ("Diabaasi", [(109, 81, 69)]),
+    ("Jotuninen savi- ja hiekkakivi", [(192, 162, 166), (184, 161, 164)]),
+    ("Rapakivigraniitti ja kvartsiporfyyri", [(225, 100, 112), (212, 100, 109)]),
+    ("Gabro-anortosiitti ja diabaasi", [(159, 145, 134)]),
+    ("Graniitti", [(233, 131, 109)]),
+    ("Granodioriitti ja kvartsidioriitti", [(228, 166, 125)]),
+    ("Gabro, anortosiitti ja peridotiitti", [(152, 94, 67)]),
+    ("Serpentiniitti ja vuolukivi", [(167, 85, 169), (195, 144, 192)]),
+    ("Metabasaltti, vihreäkivi ja amfiboliitti", [(167, 192, 101), (200, 205, 141)]),
+    ("Kiilleliuske, fylliitti ja gneissi", [(158, 158, 153), (161, 162, 157), (155, 155, 150), (192, 193, 187)]),
+    ("Kvartsiitti", [(76, 177, 195), (160, 200, 206)]),
+    ("Peridotiitti-gabro-kerrosintruusio", [(170, 131, 70)]),
+    ("Karbonatiittikompleksi", [(73, 70, 64)]),
+    ("Pohjagneissi ja granuliitti", [(240, 211, 128), (236, 208, 126), (237, 209, 123), (240, 210, 125), (242, 210, 124)]),
+]
+
 def aika(t, viesti): print(f"{time.time() - t:6.1f}s {viesti}", flush=True)
 
 def tyylittele(rgb):
@@ -160,6 +181,43 @@ def main(skannaus, kohde):
 
     # 5. Vesistöt (järvet skannauksesta, naapureissa Natural Earth)
     vesi |= rasteroi(data["jarvet"]) & naapuri
+    # --- Kivitiedot peliin: jokaisen pienen ruudun koostumus selitteen yksiköinä ---
+    yref, yidx = [], []
+    for i, (_, cs) in enumerate(YKSIKOT):
+        for c in cs: yref.append(c); yidx.append(i)
+    yref = np.array(yref, np.float32)
+    yks_k = np.array([yidx[((yref - c) ** 2).sum(-1).argmin()] for c in yh])  # klusteri -> yksikkö
+    yks = yks_k[lab].astype(np.int16)
+    yks[vesi] = len(YKSIKOT)          # järvi
+    yks[~suomi] = -1
+    tiedot = {"yksikot": [{"nimi": n, "vari": "#%02x%02x%02x" % tuple(int(v) for v in tyylittele(np.array(cs[0], np.float32)))}
+                          for n, cs in YKSIKOT] + [{"nimi": "Järvi", "vari": "#76a6a0"}],
+              "ruudut": {}}
+    R = 20 * P
+    for r in range(H // R):
+        for c in range(W // R):
+            blok = yks[r * R:(r + 1) * R, c * R:(c + 1) * R]
+            b = blok[blok >= 0]
+            if b.size < 0.05 * R * R: continue
+            m = np.bincount(b, minlength=len(YKSIKOT) + 1) / b.size
+            osat = [[int(i), round(float(v) * 100)] for i, v in enumerate(m) if v >= 0.02]
+            tiedot["ruudut"][f"{r},{c}"] = sorted(osat, key=lambda x: -x[1])
+    # 2 km:n kivikartta Geologin silmät -näkymään (enemmistö 16x16 pikselin lohkosta)
+    B = 2 * P
+    merk = "abcdefghijklmnopq"
+    rivit = []
+    for y in range(H // B):
+        blok = yks[y * B:(y + 1) * B].reshape(B, W // B, B).transpose(1, 0, 2).reshape(W // B, -1)
+        rivi = ""
+        for bb in blok:
+            v = bb[bb >= 0]
+            rivi += "." if v.size < bb.size * 0.5 else merk[np.bincount(v).argmax()]
+        rivit.append(rivi)
+    tiedot["kivikartta"] = rivit; tiedot["kivikartta_res"] = 2
+    json.dump(tiedot, open(os.path.join(kohde, "kivitiedot.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    del yks
+    aika(t, "kivitiedot")
+
     kuva[vesi] = VESI
     ev = ndimage.distance_transform_edt(vesi)
     kuva[(ev > 2) & (ev < 6)] = VESI * 1.12 + 6

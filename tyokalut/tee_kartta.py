@@ -150,6 +150,21 @@ def main(ne, skannaus, kohde):
     idx = ndimage.distance_transform_edt(luokka < 0, return_distances=False, return_indices=True)
     taytetty = luokka[tuple(idx)]
 
+    # Kivikartta 2 km tarkkuudella: kirjain per pikseli, "w" = järvi, "." = ei Suomea
+    from PIL import ImageDraw
+    mm = Image.new("L", (w, h), 0); md = ImageDraw.Draw(mm)
+    for p in getattr(suomi, "geoms", [suomi]):
+        if p.geom_type != "Polygon": continue
+        md.polygon([((x - E0) / RES, (N1 - y) / RES) for x, y in p.exterior.coords], fill=255)
+        for rr in p.interiors: md.polygon([((x - E0) / RES, (N1 - y) / RES) for x, y in rr.coords], fill=0)
+    suomimaski = np.asarray(mm) > 0
+    keski = a[sy, sx]
+    klum = keski.mean(-1); ksat = keski.max(-1) - keski.min(-1)
+    jarvi = (klum > 222) & (ksat < 20)
+    kirj = np.array(avaimet)[taytetty]
+    kirj[jarvi] = "w"; kirj[~suomimaski] = "."
+    kivikartta = ["".join(r) for r in kirj]
+
     # Pienet ruudut: maata jos >= 35 % ruudusta Suomea
     cols, rows = (E1 - E0) // PIENI, (N1 - N0) // PIENI
     ruudut = []
@@ -177,9 +192,10 @@ def main(ne, skannaus, kohde):
         "lahteet": "Natural Earth (public domain); Suomen kallioperäkartta 1:1 000 000",
         "km": {"leveys": E1 - E0, "korkeus": N1 - N0, "E0": E0, "N1": N1},
         "pieni": PIENI, "iso": ISO, "sarakkeet": cols, "rivit": rows,
-        "luokat": {k: v[0] for k, v in LUOKAT.items()},
+        "luokat": {**{k: v[0] for k, v in LUOKAT.items()}, "w": "Järvi"},
         "ruudut": ruudut,
         "kalliopera_res": RES,
+        "kivikartta": kivikartta,
         "suomi": polyt(simp(suomi, 0.6)),
         "naapurit": polyt(simp(naapurit, 1.0)),
         "jarvet": polyt(simp(jarvet, 0.5)) if jarvet else [],

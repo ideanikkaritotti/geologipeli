@@ -212,7 +212,9 @@ function naytaRuutu(ruutu, e) {
   kor.style.left = REUNA + ruutu.k * RUUTU + "px"; kor.style.top = REUNA + ruutu.r * RUUTU + "px";
   kor.style.width = kor.style.height = RUUTU + "px";
   tieto.hidden = false;
-  tieto.innerHTML = `<i style="background:${KIVET[ruutu.tyyppi].vari}"></i><b>${ruudunNimi(ruutu.r, ruutu.k)}</b> · ${KIVET[ruutu.tyyppi].nimi}`;
+  const osat = koostumus(ruutu.r, ruutu.k);
+  tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
+    `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("");
   const r = $("peli").getBoundingClientRect();
   tieto.style.left = e.clientX - r.left + 16 + "px"; tieto.style.top = e.clientY - r.top + 18 + "px";
 }
@@ -230,30 +232,44 @@ function asetaPaneeli(id, auki) {
 }
 document.querySelectorAll(".pallo-nappi").forEach((n) => n.addEventListener("click", () => asetaPaneeli(n.dataset.paneeli, $(n.dataset.paneeli).hidden)));
 document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("click", () => asetaPaneeli(n.closest(".paneeli").id, false)));
-for (const [k, v] of Object.entries(KIVET)) {
-  const li = document.createElement("li");
-  li.innerHTML = `<i style="background:${v.vari}"></i>${v.nimi}`;
-  $("selitelista").appendChild(li);
-}
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-fetch("kartta.json").then((v) => v.json()).then(async (data) => {
-  lauta = data;
+Promise.all([fetch("kartta.json").then((v) => v.json()), fetch("kivitiedot.json").then((v) => v.json())]).then(async ([data, kivet]) => {
+  lauta = data; kivitiedot = kivet;
+  // selite karttaselitteen yksiköistä
+  $("selitelista").innerHTML = "";
+  for (const y of kivet.yksikot) {
+    const li = document.createElement("li");
+    li.innerHTML = `<i style="background:${y.vari}"></i>${y.nimi}`;
+    $("selitelista").appendChild(li);
+  }
   await piirraLauta(kuva, data);
   piirraKivikerros(data);
   kaynnista();
 });
 
-// "Geologin silmät": kallioperä ruuduittain kuvituksen päällä
+// Ruudun kivilajikoostumus (laskettu pohjakartasta, ks. tyokalut/tee_pohjakartta.py):
+// [[{nimi, vari}, prosentti], …] suurimmasta pienimpään
+let kivitiedot = null;
+function koostumus(r, k) {
+  if (!kivitiedot) return [];
+  return (kivitiedot.ruudut[`${r},${k}`] || []).map(([i, p]) => [kivitiedot.yksikot[i], p]);
+}
+
+// "Geologin silmät": kallioperä 2 km:n tarkkuudella kuvituksen päällä
 function piirraKivikerros(data) {
   const k = $("kivikerros");
   k.width = kuva.width; k.height = kuva.height;
   const c = k.getContext("2d");
   c.translate(REUNA, REUNA);
-  for (let r = 0; r < data.rivit; r++) for (let s = 0; s < data.sarakkeet; s++) {
-    const t = data.ruudut[r][s]; if (t === ".") continue;
-    c.fillStyle = KIVET[t].vari; c.fillRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
+  const px = kivitiedot.kivikartta_res * KM;
+  for (let y = 0; y < kivitiedot.kivikartta.length; y++) {
+    const rivi = kivitiedot.kivikartta[y];
+    for (let x = 0; x < rivi.length; x++) {
+      const t = rivi[x]; if (t === ".") continue;
+      c.fillStyle = kivitiedot.yksikot[t.charCodeAt(0) - 97].vari; c.fillRect(x * px, y * px, px, px);
+    }
   }
   c.strokeStyle = "rgba(30,22,14,.5)"; c.lineWidth = 1;
   for (let r = 0; r < data.rivit; r++) for (let s = 0; s < data.sarakkeet; s++) if (data.ruudut[r][s] !== ".") c.strokeRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
