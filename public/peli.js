@@ -333,7 +333,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=14").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=15").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
@@ -345,6 +345,7 @@ Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuis
   }
   await piirraLauta(kuva, data);
   piirraKivikerros(data);
+  karttaData = data; piirraMalmikerros();
   kaynnista();
 });
 
@@ -382,6 +383,44 @@ function piirraKivikerros(data) {
   c.strokeStyle = "rgba(30,22,14,.5)"; c.lineWidth = 1;
   for (let r = 0; r < data.rivit; r++) for (let s = 0; s < data.sarakkeet; s++) if (data.ruudut[r][s] !== ".") c.strokeRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
 }
+// --- Malmisuodatin: korostaa ruudut, joista valittuja malmeja voi löytyä ---
+let karttaData = null;
+const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]"));
+function rakennaMalmilista() {
+  $("malmilista").innerHTML = MALMIT.map((m) =>
+    `<li><label class="valinta"><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><i style="background:${m.vari}"></i>${m.nimi}</label></li>`).join("");
+  $("malmilista").querySelectorAll("input").forEach((x) => x.addEventListener("change", () => {
+    x.checked ? valitutMalmit.add(x.value) : valitutMalmit.delete(x.value); piirraMalmikerros();
+  }));
+}
+function piirraMalmikerros() {
+  localStorage.setItem("malmisuodatin", JSON.stringify([...valitutMalmit]));
+  const k = $("malmikerros"), maara = $("malmimaara");
+  maara.hidden = !valitutMalmit.size; maara.textContent = valitutMalmit.size || "";
+  k.hidden = !valitutMalmit.size || !karttaData;
+  if (k.hidden) return;
+  k.width = kuva.width; k.height = kuva.height;
+  const c = k.getContext("2d");
+  c.fillStyle = "rgba(16,11,6,.6)"; c.fillRect(0, 0, k.width, k.height);   // kaikki himmeäksi
+  c.translate(REUNA, REUNA);
+  const himmennys = [0, 0.44, 0.14, 0];
+  for (const avain of Object.keys(kivitiedot.ruudut)) {
+    const [r, s] = avain.split(",").map(Number);
+    const paras = malmipotentiaali(koostumus(r, s)).find(([m]) => valitutMalmit.has(m.id));
+    if (!paras) continue;
+    const [m, , taso] = paras, x = s * RUUTU, y = r * RUUTU;
+    c.clearRect(x, y, RUUTU, RUUTU);
+    if (himmennys[taso]) { c.fillStyle = `rgba(16,11,6,${himmennys[taso]})`; c.fillRect(x, y, RUUTU, RUUTU); }
+    if (taso < 2) continue;                    // "vähän": vain hieman kirkkaampi, ei kehystä
+    const l = taso === 3 ? 5 : 2;
+    c.strokeStyle = m.vari; c.globalAlpha = taso === 3 ? 0.95 : 0.6; c.lineWidth = l;
+    c.strokeRect(x + l / 2 + 1, y + l / 2 + 1, RUUTU - l - 2, RUUTU - l - 2);
+    c.globalAlpha = 1;
+  }
+}
+$("malmityhjenna").addEventListener("click", () => { valitutMalmit.clear(); rakennaMalmilista(); piirraMalmikerros(); });
+rakennaMalmilista();
+
 $("geologinsilmat").addEventListener("change", (e) => { $("kivikerros").hidden = !e.target.checked; });
 
 function kaynnista() {
