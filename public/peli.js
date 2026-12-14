@@ -215,6 +215,7 @@ function naytaRuutu(ruutu, e) {
   const osat = koostumus(ruutu.r, ruutu.k);
   tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
     `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
+    + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
     `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("");
   const r = $("peli").getBoundingClientRect();

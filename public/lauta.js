@@ -61,16 +61,20 @@ async function piirraLauta(canvas, data) {
     }
     kr.r = paras.r; kr.k = paras.k; varattu.add(`${paras.r},${paras.k}`);
   }
-  // Kaupungit
-  const kaup = data.kaupungit.map((k) => ({ ...k, px: k.x * KM, py: k.y * KM }));
-  // Kylä ei saa peittää kraatteria: siirretään se kraatteriruudun ulkopuolelle lähimmältä reunalta
-  for (const k of kaup) for (const kr of data.kraatterit || []) {
-    const x0 = kr.k * RUUTU, y0 = kr.r * RUUTU, m = 26;
-    if (k.px < x0 - m || k.px > x0 + RUUTU + m || k.py < y0 - m || k.py > y0 + RUUTU + m) continue;
-    const vaihtoehdot = [[k.px, y0 - m], [k.px, y0 + RUUTU + m], [x0 - m, k.py], [x0 + RUUTU + m, k.py]];
-    [k.px, k.py] = vaihtoehdot.sort((a, b) => Math.hypot(a[0] - k.px, a[1] - k.py) - Math.hypot(b[0] - k.px, b[1] - k.py))[0];
+  // Kaupungit: keskitetään siihen pieneen ruutuun, jossa kaupunki on. Jos ruutu on varattu
+  // (kraatteri tai toinen kaupunki) tai merta, käytetään lähintä vapaata maaruutua.
+  const p = data.pieni;
+  for (const kp of data.kaupungit) {
+    let paras = null;
+    for (let dr = -2; dr <= 2; dr++) for (let dk = -2; dk <= 2; dk++) {
+      const r = Math.floor(kp.y / p) + dr, k = Math.floor(kp.x / p) + dk;
+      if (varattu.has(`${r},${k}`) || !data.ruudut[r] || data.ruudut[r][k] === "." || data.ruudut[r][k] === undefined) continue;
+      const d = Math.hypot((k + 0.5) * p - kp.x, (r + 0.5) * p - kp.y);
+      if (!paras || d < paras.d) paras = { r, k, d };
+    }
+    kp.r = paras.r; kp.k = paras.k; varattu.add(`${paras.r},${paras.k}`);
   }
-  for (const k of kaup) kyla(c, k.px, k.py, rnd);
+  for (const kp of data.kaupungit) kyla(c, (kp.k + 0.5) * RUUTU, (kp.r + 0.5) * RUUTU - 6, rnd);
   const kraatteriSade = (kr) => 9 + Math.min(kr.lapimitta, 17) / 17 * 12; // mahtuu ruutuun heitteleineen
   for (const kr of data.kraatterit || []) kraatteri(c, (kr.k + 0.5) * RUUTU, (kr.r + 0.5) * RUUTU, kraatteriSade(kr), rnd);
   c.font = "italic bold 13px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -79,17 +83,14 @@ async function piirraLauta(canvas, data) {
     c.lineWidth = 3.5; c.strokeStyle = "rgba(242,232,206,.9)"; c.strokeText(nimi, x, y);
     c.fillStyle = "#4a2a3a"; c.fillText(nimi, x, y);
   }
-
-
-  c.textAlign = "center"; c.textBaseline = "middle";
-  for (const k of kaup) {
-    c.font = "bold 19px Georgia, 'Times New Roman', serif";
-    // nimi kylän alle, paitsi jos alla on kraatteri
-    const alla = (data.kraatterit || []).some((kr) => Math.hypot((kr.k + 0.5) * RUUTU - k.px, (kr.r + 0.5) * RUUTU - (k.py + 32)) < 70);
-    const w = c.measureText(k.nimi).width + 16, y = alla ? k.py - 44 : k.py + 32;
-    c.fillStyle = "rgba(242,232,206,.92)"; c.strokeStyle = VARI.muste; c.lineWidth = 1.5;
-    c.beginPath(); c.roundRect(k.px - w / 2, y - 12, w, 24, 4); c.fill(); c.stroke();
-    c.fillStyle = VARI.muste; c.fillText(k.nimi, k.px, y + 1);
+  // Kaupunkien nimikyltit ruudun alareunaan
+  for (const kp of data.kaupungit) {
+    c.font = "bold 14px Georgia, 'Times New Roman', serif";
+    const x = (kp.k + 0.5) * RUUTU, y = (kp.r + 1) * RUUTU - 11;
+    const w = Math.min(c.measureText(kp.nimi).width + 12, RUUTU + 24);
+    c.fillStyle = "rgba(242,232,206,.92)"; c.strokeStyle = VARI.muste; c.lineWidth = 1.3;
+    c.beginPath(); c.roundRect(x - w / 2, y - 9, w, 18, 4); c.fill(); c.stroke();
+    c.fillStyle = VARI.muste; c.fillText(kp.nimi, x, y + 1, w - 8);
   }
 
   // Ruudukko kuvituksen päällä
@@ -186,7 +187,7 @@ function talo(c, x, y, k, rnd) {
 }
 
 function kyla(c, x, y, rnd) {
-  c.fillStyle = "rgba(190,160,110,.65)"; c.beginPath(); c.ellipse(x, y, 30, 20, 0, 0, 7); c.fill();
+  c.fillStyle = "rgba(190,160,110,.65)"; c.beginPath(); c.ellipse(x, y, 26, 17, 0, 0, 7); c.fill();
   const talot = [[-11, -3, 1], [11, -6, 0.9], [0, 8, 1.15]];
   talot.sort((a, b) => a[1] - b[1]);
   for (const [dx, dy, k] of talot) talo(c, x + dx, y + dy, k, rnd);
