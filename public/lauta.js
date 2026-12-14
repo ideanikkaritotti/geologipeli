@@ -47,23 +47,45 @@ async function piirraLauta(canvas, data) {
   c.save(); c.translate(REUNA, REUNA);
   c.drawImage(pohja, 0, 0, W, H);
 
-  // Meteoriittikraatterit (oikeat paikat, koko mittakaavassa, pienimmät hieman suurennettuina)
-  for (const k of data.kraatterit || []) kraatteri(c, k.x * KM, k.y * KM, Math.max((k.lapimitta / 2) * KM, 13), rnd);
-  c.font = "italic bold 15px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
-  for (const k of data.kraatterit || []) {
-    const r = Math.max((k.lapimitta / 2) * KM, 13), nimi = k.nimi.replace(/ \(.*\)/, "");
-    c.lineWidth = 3.5; c.strokeStyle = "rgba(242,232,206,.9)"; c.strokeText(nimi, k.x * KM, k.y * KM + r * 1.55 + 10);
-    c.fillStyle = "#4a2a3a"; c.fillText(nimi, k.x * KM, k.y * KM + r * 1.55 + 10);
+  // Meteoriittikraatterit: jokainen keskitetään siihen pieneen ruutuun, jossa se oikeasti on.
+  // Jos ruutu on jo varattu (Suvasvedet), käytetään lähintä vapaata naapuriruutua.
+  const varattu = new Set();
+  for (const kr of [...(data.kraatterit || [])].sort((a, b) => b.lapimitta - a.lapimitta)) {
+    const p = data.pieni;
+    let paras = null;
+    for (let dr = -1; dr <= 1; dr++) for (let dk = -1; dk <= 1; dk++) {
+      const r = Math.floor(kr.y / p) + dr, k = Math.floor(kr.x / p) + dk;
+      if (varattu.has(`${r},${k}`)) continue;
+      const d = Math.hypot((k + 0.5) * p - kr.x, (r + 0.5) * p - kr.y) + (dr || dk ? 1000 : 0);
+      if (!paras || d < paras.d) paras = { r, k, d };
+    }
+    kr.r = paras.r; kr.k = paras.k; varattu.add(`${paras.r},${paras.k}`);
   }
-
   // Kaupungit
   const kaup = data.kaupungit.map((k) => ({ ...k, px: k.x * KM, py: k.y * KM }));
+  // Kylä ei saa peittää kraatteria: siirretään se kraatteriruudun ulkopuolelle lähimmältä reunalta
+  for (const k of kaup) for (const kr of data.kraatterit || []) {
+    const x0 = kr.k * RUUTU, y0 = kr.r * RUUTU, m = 26;
+    if (k.px < x0 - m || k.px > x0 + RUUTU + m || k.py < y0 - m || k.py > y0 + RUUTU + m) continue;
+    const vaihtoehdot = [[k.px, y0 - m], [k.px, y0 + RUUTU + m], [x0 - m, k.py], [x0 + RUUTU + m, k.py]];
+    [k.px, k.py] = vaihtoehdot.sort((a, b) => Math.hypot(a[0] - k.px, a[1] - k.py) - Math.hypot(b[0] - k.px, b[1] - k.py))[0];
+  }
   for (const k of kaup) kyla(c, k.px, k.py, rnd);
+  const kraatteriSade = (kr) => 9 + Math.min(kr.lapimitta, 17) / 17 * 12; // mahtuu ruutuun heitteleineen
+  for (const kr of data.kraatterit || []) kraatteri(c, (kr.k + 0.5) * RUUTU, (kr.r + 0.5) * RUUTU, kraatteriSade(kr), rnd);
+  c.font = "italic bold 13px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  for (const kr of data.kraatterit || []) {
+    const nimi = kr.nimi.replace(/ \(.*\)/, ""), x = (kr.k + 0.5) * RUUTU, y = (kr.r + 1) * RUUTU - 7;
+    c.lineWidth = 3.5; c.strokeStyle = "rgba(242,232,206,.9)"; c.strokeText(nimi, x, y);
+    c.fillStyle = "#4a2a3a"; c.fillText(nimi, x, y);
+  }
+
+
   c.textAlign = "center"; c.textBaseline = "middle";
   for (const k of kaup) {
     c.font = "bold 19px Georgia, 'Times New Roman', serif";
     // nimi kylän alle, paitsi jos alla on kraatteri
-    const alla = (data.kraatterit || []).some((kr) => Math.hypot(kr.x * KM - k.px, kr.y * KM - (k.py + 32)) < 60);
+    const alla = (data.kraatterit || []).some((kr) => Math.hypot((kr.k + 0.5) * RUUTU - k.px, (kr.r + 0.5) * RUUTU - (k.py + 32)) < 70);
     const w = c.measureText(k.nimi).width + 16, y = alla ? k.py - 44 : k.py + 32;
     c.fillStyle = "rgba(242,232,206,.92)"; c.strokeStyle = VARI.muste; c.lineWidth = 1.5;
     c.beginPath(); c.roundRect(k.px - w / 2, y - 12, w, 24, 4); c.fill(); c.stroke();
@@ -114,13 +136,13 @@ function kraatteri(c, x, y, r, rnd) {
   c.strokeStyle = "rgba(42,33,24,.55)"; c.lineCap = "round";
   const n = Math.round(14 + r * 0.6);
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rnd() * 0.2, r1 = r * 1.18, r2 = r * (1.35 + rnd() * 0.35);
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.2, r1 = r * 1.18, r2 = r * (1.32 + rnd() * 0.22);
     c.lineWidth = 1 + rnd() * 1.2;
     c.beginPath(); c.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); c.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2); c.stroke();
   }
   c.fillStyle = "rgba(42,33,24,.45)";
   for (let i = 0; i < n * 0.8; i++) {
-    const a = rnd() * Math.PI * 2, rr = r * (1.4 + rnd() * 0.5);
+    const a = rnd() * Math.PI * 2, rr = r * (1.35 + rnd() * 0.25);
     c.beginPath(); c.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 0.8 + rnd() * 1.4, 0, 7); c.fill();
   }
   // reunavalli
@@ -144,7 +166,7 @@ function kraatteri(c, x, y, r, rnd) {
   }
   // pieni kipinä merkiksi
   c.strokeStyle = "#ffe9a8"; c.lineWidth = 1.6;
-  const sx = x + r * 0.95, sy = y - r * 0.95, sk = Math.max(4, r * 0.18);
+  const sx = x + r * 0.9, sy = y - r * 0.9, sk = Math.max(3, r * 0.16);
   c.beginPath(); c.moveTo(sx - sk, sy); c.lineTo(sx + sk, sy); c.moveTo(sx, sy - sk); c.lineTo(sx, sy + sk); c.stroke();
   c.restore();
 }

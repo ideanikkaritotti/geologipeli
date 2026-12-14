@@ -253,11 +253,7 @@ Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json"].map((f) => fet
 
 // Kraatterit, joiden alue osuu ruutuun
 function kraatteritRuudussa(r, k) {
-  const p = lauta.pieni, x0 = k * p, y0 = r * p;
-  return (lauta.kraatterit || []).filter((kr) => {
-    const dx = Math.max(x0 - kr.x, 0, kr.x - (x0 + p)), dy = Math.max(y0 - kr.y, 0, kr.y - (y0 + p));
-    return Math.hypot(dx, dy) <= Math.max(kr.lapimitta / 2, 1.5);
-  });
+  return (lauta.kraatterit || []).filter((kr) => kr.r === r && kr.k === k);
 }
 
 // Ruudun kivilajikoostumus (laskettu pohjakartasta, ks. tyokalut/tee_pohjakartta.py):
