@@ -64,7 +64,9 @@ function kasitteleViesti(v) {
       pelaajat.clear();
       $("pelaajakerros").innerHTML = "";
       v.pelaajat.forEach(lisaaPelaaja);
+      if (v.porssi) asetaPorssi(v.porssi, v.kourut);
       break;
+    case "vuosi": vuodenvaihde(v); chatRivi(null, `Vuosi ${v.porssi.vuosi} alkoi – pörssikurssit päivittyivät`); break;
     case "liittyi": lisaaPelaaja(v.pelaaja); chatRivi(null, `${v.pelaaja.nimi} liittyi peliin`); break;
     case "poistui": {
       const p = pelaajat.get(v.id);
@@ -333,7 +335,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=28").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=30").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   await piirraLauta(kuva, data);

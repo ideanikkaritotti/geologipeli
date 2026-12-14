@@ -20,6 +20,19 @@ export default {
 const HAHMOT = ["kullankaivaja", "professori", "kenttatutkija", "kaivosinsinoori"];
 const VARIT = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#9a6324", "#000075", "#808000"];
 
+// --- Pörssi: malmien hinnat kehittyvät vuodenvaihteessa Galtonin laudan mukaan ---
+// Pallo putoaa RIVIT nastariviä; jokaisella rivillä 50/50 vasemmalle tai oikealle.
+// Oikealle-askelten määrä = kouru, eli muutos noudattaa binomijakaumaa (≈ normaalijakauma).
+const KOURUT = [-50, -25, -15, -10, 0, 10, 15, 25, 50, 100];
+const RIVIT = KOURUT.length - 1;
+const MALMIHINNAT = { kulta: 1200, nico: 420, cr: 260, cuzn: 300, li: 340, fosfaatti: 150, fev: 110, teoll: 70, kivi: 40 };
+const HISTORIA = 40;          // montako vuotta kurssihistoriaa säilytetään
+const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii loppuun)
+
+function uusiPorssi() {
+  return { vuosi: 1, hinnat: Object.fromEntries(Object.entries(MALMIHINNAT).map(([id, h]) => [id, [h]])), viimeksi: 0 };
+}
+
 // Yksi pelihuone = yksi Durable Object. Pitää kirjaa pelaajista ja välittää liikkeet kaikille.
 export class Pelihuone extends DurableObject {
   async fetch(request) {
@@ -30,6 +43,30 @@ export class Pelihuone extends DurableObject {
     const vari = VARIT[this.ctx.getWebSockets().length % VARIT.length];
     palvelin.serializeAttachment({ id, nimi: null, vari, x: 0.5, y: 0.6 });
     return new Response(null, { status: 101, webSocket: asiakas });
+  }
+
+  async porssi() {
+    if (!this._porssi) this._porssi = (await this.ctx.storage.get("porssi")) || uusiPorssi();
+    // uusia malmeja lisätty koodiin jälkikäteen -> lisää ne
+    for (const [id, h] of Object.entries(MALMIHINNAT)) this._porssi.hinnat[id] ??= [h];
+    return this._porssi;
+  }
+
+  async vaihdaVuosi() {
+    const pr = await this.porssi();
+    if (Date.now() - pr.viimeksi < VUODEN_VALI_MS) return;
+    const polut = {}, muutokset = {};
+    for (const id of Object.keys(MALMIHINNAT)) {
+      const bitit = [...crypto.getRandomValues(new Uint8Array(RIVIT))].map((b) => b & 1);
+      const kouru = bitit.reduce((a, b) => a + b, 0);
+      const h = pr.hinnat[id];
+      h.push(Math.max(1, Math.round(h[h.length - 1] * (1 + KOURUT[kouru] / 100))));
+      if (h.length > HISTORIA) h.shift();
+      polut[id] = bitit; muutokset[id] = KOURUT[kouru];
+    }
+    pr.vuosi += 1; pr.viimeksi = Date.now();
+    await this.ctx.storage.put("porssi", pr);
+    this.lahetaKaikille({ tyyppi: "vuosi", porssi: pr, polut, muutokset, kourut: KOURUT });
   }
 
   pelaajat() {
@@ -56,7 +93,7 @@ export class Pelihuone extends DurableObject {
       p.nimi = String(viesti.nimi || "Geologi").slice(0, 24);
       p.hahmo = HAHMOT.includes(viesti.hahmo) ? viesti.hahmo : HAHMOT[0];
       ws.serializeAttachment(p);
-      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat() }));
+      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);
     } else if (viesti.tyyppi === "liiku" && p.nimi) {
       const x = Number(viesti.x), y = Number(viesti.y);
@@ -64,6 +101,8 @@ export class Pelihuone extends DurableObject {
       p.x = x; p.y = y;
       ws.serializeAttachment(p);
       this.lahetaKaikille({ tyyppi: "liikkui", id: p.id, x, y });
+    } else if (viesti.tyyppi === "vuosi" && p.nimi) {
+      await this.vaihdaVuosi();
     } else if (viesti.tyyppi === "chat" && p.nimi) {
       const teksti = String(viesti.teksti || "").slice(0, 200);
       if (teksti) this.lahetaKaikille({ tyyppi: "chat", nimi: p.nimi, vari: p.vari, teksti });

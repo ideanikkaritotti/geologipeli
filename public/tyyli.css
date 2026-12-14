@@ -141,3 +141,27 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   #selitelista li.malmiryhma { grid-template-columns: 9.6rem 1fr; }
   #selitelista .kivinimi { white-space: normal; }
 }
+
+/* --- Pörssi --- */
+#porssivuosi { font-weight: 500; opacity: .7; margin-left: .3rem; }
+#kurssilista { list-style: none; margin: 0 0 .5rem; padding: 0; }
+#kurssilista li { display: grid; grid-template-columns: 1fr 64px 62px 46px; gap: .4rem; align-items: center; padding: .12rem 0; border-top: 1px solid var(--lasireuna); font-size: .82rem; }
+#kurssilista li:first-child { border-top: 0; }
+#kurssilista canvas { width: 64px; height: 22px; }
+#kurssilista b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kurssinimi { display: flex; gap: .35rem; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kurssinimi i, #galtontulokset i { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.kurssimuutos { text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
+.nousu { color: #8fd18a; } .lasku { color: #f08a7a; }
+#vuosinappi { width: 100%; padding: .45rem; border-radius: 8px; border: 1px solid var(--lasireuna); background: #b5651dd9; color: var(--teksti); font-weight: 600; cursor: pointer; }
+#vuosinappi:disabled { opacity: .5; cursor: default; }
+#galton { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; padding: .6rem .8rem .7rem; border-radius: 16px;
+  background: rgba(28, 22, 16, .86); color: var(--teksti); border: 1px solid var(--lasireuna); backdrop-filter: blur(8px); box-shadow: 0 8px 30px #000a; }
+#galton[hidden] { display: none; }
+#galton header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: .2rem; }
+#galton .sulje { background: none; border: 0; color: var(--teksti); font-size: 1.2rem; cursor: pointer; opacity: .7; }
+#galtonkangas { display: block; }
+#galtontulokset { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .8rem; font-size: .8rem; min-height: 5.6em; }
+#galtontulokset div { display: flex; gap: .35rem; align-items: center; }
+#galtontulokset b { margin-left: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { #galton { transform: translate(-50%, -50%) scale(.88); } }
