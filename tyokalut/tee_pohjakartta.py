@@ -209,6 +209,7 @@ def main(skannaus, kohde):
             if b.size < 0.05 * R * R: continue
             m = np.bincount(b, minlength=len(YKSIKOT)) / b.size
             m[m < 0.02] = 0                       # alle 2 %:n rippeet pois
+            m[np.argsort(-m)[3:]] = 0             # korkeintaan 3 kivilajia ruutua kohden
             m = m / m.sum() * 100                 # yhteensä tasan 100 %
             pros = np.floor(m).astype(int)
             for i in np.argsort(-(m - pros))[:100 - pros.sum()]: pros[i] += 1   # suurimmat jakojäännökset
