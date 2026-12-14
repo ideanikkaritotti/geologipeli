@@ -147,7 +147,9 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #kurssilista { list-style: none; margin: 0 0 .5rem; padding: 0; }
 #kurssilista li { display: grid; grid-template-columns: 1fr 64px 62px 46px; gap: .4rem; align-items: center; padding: .12rem 0; border-top: 1px solid var(--lasireuna); font-size: .82rem; }
 #kurssilista li:first-child { border-top: 0; }
-#kurssilista canvas { width: 64px; height: 22px; }
+#kurssilista canvas { width: 64px; height: 22px; cursor: crosshair; touch-action: none; }
+.kurssimuutos.vuosi { opacity: .65; font-size: .75rem; }
+#kurssilista li.selaa b { color: #ffd98a; }
 #kurssilista b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kurssinimi { display: flex; gap: .35rem; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kurssinimi i, #galtontulokset i { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
@@ -164,4 +166,9 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #galtontulokset { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .8rem; font-size: .8rem; min-height: 5.6em; }
 #galtontulokset div { display: flex; gap: .35rem; align-items: center; }
 #galtontulokset b { margin-left: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  #kurssilista li { grid-template-columns: 1fr 70px 52px; grid-template-areas: "nimi nimi nimi" "viiva hinta muutos"; row-gap: .1rem; padding: .3rem 0; }
+  #kurssilista .kurssinimi { grid-area: nimi; } #kurssilista canvas { grid-area: viiva; width: 100%; height: 30px; }
+  #kurssilista b { grid-area: hinta; } #kurssilista .kurssimuutos { grid-area: muutos; }
+}
 @media (max-width: 600px) { #galton { transform: translate(-50%, -50%) scale(.88); } }

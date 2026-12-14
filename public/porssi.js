@@ -15,7 +15,9 @@ function asetaPorssi(pr, k) {
   if (!animaatioKaynnissa) piirraKurssit();
 }
 
-// Pörssipaneelin lista: nimi, kurssiviiva, hinta ja viimeisin muutos
+// Pörssipaneelin lista: nimi, kurssiviiva, hinta ja viimeisin muutos.
+// Kurssiviivan päällä hiirellä (tai sormella liu'uttaen) näkee kunkin vuoden hinnan.
+const VIIVAN_VUODET = 20;
 function piirraKurssit() {
   if (!porssi) return;
   $("porssivuosi").textContent = `Vuosi ${porssi.vuosi}`;
@@ -24,29 +26,55 @@ function piirraKurssit() {
   for (const m of MALMIT) {
     const h = porssi.hinnat[m.id];
     if (!h) continue;
-    const nyt = h[h.length - 1], ennen = h.length > 1 ? h[h.length - 2] : nyt;
-    const muutos = Math.round((nyt / ennen - 1) * 100);
     const li = document.createElement("li");
     li.innerHTML = `<span class="kurssinimi"><i style="background:${m.vari}"></i>${m.nimi}</span>
-      <canvas width="128" height="44"></canvas><b>${euroa(nyt)}</b>
-      <span class="kurssimuutos ${muutos > 0 ? "nousu" : muutos < 0 ? "lasku" : ""}">${h.length > 1 ? prosentti(muutos) : "–"}</span>`;
-    li.title = `${m.nimi}: ${h.map(euroa).join(" → ")}`;
-    piirraKurssiviiva(li.querySelector("canvas"), h, m.vari);
+      <canvas width="128" height="44"></canvas><b></b><span class="kurssimuutos"></span>`;
+    const cv = li.querySelector("canvas"), arvot = h.slice(-VIIVAN_VUODET);
+    const naytaVuosi = (i) => {     // i = indeksi arvoissa, -1 = nykyhetki
+      const j = i < 0 ? arvot.length - 1 : i;
+      const ennen = j > 0 ? arvot[j - 1] : h.length > arvot.length ? h[h.length - arvot.length - 1] : null;
+      const muutos = ennen ? Math.round((arvot[j] / ennen - 1) * 100) : null;
+      const vuosi = porssi.vuosi - (arvot.length - 1 - j);
+      li.querySelector("b").textContent = euroa(arvot[j]);
+      const mu = li.querySelector(".kurssimuutos");
+      mu.textContent = i < 0 ? (muutos === null ? "–" : prosentti(muutos)) : `vuosi ${vuosi}`;
+      mu.className = "kurssimuutos " + (i >= 0 ? "vuosi" : muutos > 0 ? "nousu" : muutos < 0 ? "lasku" : "");
+      li.classList.toggle("selaa", i >= 0);
+      piirraKurssiviiva(cv, arvot, m.vari, i);
+    };
+    const kohta = (e) => {
+      const r = cv.getBoundingClientRect(), u = (e.clientX - r.left) / r.width;
+      return Math.max(0, Math.min(arvot.length - 1, Math.round(u * (arvot.length - 1))));
+    };
+    cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); naytaVuosi(kohta(e)); });
+    cv.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || cv.hasPointerCapture(e.pointerId)) naytaVuosi(kohta(e)); });
+    cv.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") naytaVuosi(-1); });
+    cv.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") naytaVuosi(-1); });
+    cv.addEventListener("pointercancel", () => naytaVuosi(-1));
+    naytaVuosi(-1);
     lista.appendChild(li);
   }
 }
 
-function piirraKurssiviiva(cv, h, vari) {
-  const c = cv.getContext("2d"), W = cv.width, H = cv.height, n = Math.min(h.length, 20), arvot = h.slice(-n);
+function piirraKurssiviiva(cv, arvot, vari, valittu = -1) {
+  // piirtotarkkuus näkyvän koon mukaan (puhelimella viiva on leveämpi)
+  if (cv.clientWidth) { cv.width = cv.clientWidth * 2; cv.height = cv.clientHeight * 2; }
+  const c = cv.getContext("2d"), W = cv.width, H = cv.height, n = arvot.length;
+  c.clearRect(0, 0, W, H);
   const min = Math.min(...arvot), max = Math.max(...arvot), vali = max - min || 1;
-  const x = (i) => (n === 1 ? W / 2 : 4 + (i / (n - 1)) * (W - 8));
+  const x = (i) => (n === 1 ? W / 2 : 5 + (i / (n - 1)) * (W - 10));
   const y = (v) => H - 5 - ((v - min) / vali) * (H - 10);
   c.strokeStyle = "rgba(255,240,210,.15)"; c.lineWidth = 1;
   c.beginPath(); c.moveTo(0, y(arvot[0])); c.lineTo(W, y(arvot[0])); c.stroke();      // lähtötaso
   c.strokeStyle = vari; c.lineWidth = 3; c.lineJoin = "round";
   c.beginPath(); arvot.forEach((v, i) => (i ? c.lineTo(x(i), y(v)) : c.moveTo(x(i), y(v)))); c.stroke();
-  c.fillStyle = vari; c.beginPath(); c.arc(x(n - 1), y(arvot[n - 1]), 4, 0, 7); c.fill();
+  const k = valittu >= 0 ? valittu : n - 1;
+  if (valittu >= 0) { c.strokeStyle = "rgba(255,240,210,.6)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x(k), 0); c.lineTo(x(k), H); c.stroke(); }
+  c.fillStyle = vari; c.strokeStyle = "#1c160f"; c.lineWidth = 2;
+  c.beginPath(); c.arc(x(k), y(arvot[k]), valittu >= 0 ? 5.5 : 4, 0, 7); c.fill(); if (valittu >= 0) c.stroke();
 }
+
+document.querySelector('[data-paneeli="paneeli-porssi"]').addEventListener("click", () => setTimeout(piirraKurssit));
 
 $("vuosinappi").addEventListener("click", () => {
   if (animaatioKaynnissa || ws?.readyState !== 1) return;
