@@ -29,19 +29,48 @@
       <div id="pelaajakerros"></div>
     </div>
   </div>
-  <aside id="sivupalkki">
-    <h2>Huone: <span id="huonenimi"></span></h2>
-    <div id="tila">Yhdistetään…</div>
-    <div id="ruututieto">Vie hiiri ruudun päälle</div>
-    <h3>Geologit</h3>
+  <!-- Kelluvat käyttöliittymäpalat kartan päällä -->
+  <div id="tilapilleri"><span id="tilavalo"></span><span>Huone <b id="huonenimi"></b></span><span id="tila">Yhdistetään…</span></div>
+  <div id="ruututieto" hidden></div>
+
+  <nav id="pallot" aria-label="Paneelit">
+    <button class="pallo-nappi" data-paneeli="paneeli-geologit" title="Geologit" aria-label="Geologit">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 13.8c3 .2 5.5 2.1 5.5 5.2"/></svg>
+      <span class="laskuri" id="pelaajamaara"></span>
+    </button>
+    <button class="pallo-nappi" data-paneeli="paneeli-chat" title="Chat" aria-label="Chat">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>
+      <span class="laskuri merkki-uusi" id="chatuudet" hidden></span>
+    </button>
+    <button class="pallo-nappi" data-paneeli="paneeli-kivet" title="Kallioperä" aria-label="Kallioperä">
+      <svg viewBox="0 0 24 24"><path d="M3 18l4-8 4 3 3-6 7 11z"/><path d="M7 10l1 3M14 7l1 4"/></svg>
+    </button>
+    <button class="pallo-nappi" data-paneeli="paneeli-ohje" title="Ohje" aria-label="Ohje">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>
+    </button>
+  </nav>
+
+  <div id="paneelit">
+  <section class="paneeli" id="paneeli-geologit" hidden>
+    <header>Geologit <button class="sulje" aria-label="Sulje">×</button></header>
     <ul id="pelaajalista"></ul>
-    <h3>Chat</h3>
+  </section>
+  <section class="paneeli" id="paneeli-chat" hidden>
+    <header>Chat <button class="sulje" aria-label="Sulje">×</button></header>
     <div id="chatloki"></div>
     <form id="chatlomake"><input id="chatteksti" maxlength="200" autocomplete="off" placeholder="Kirjoita viesti…"></form>
-    <label class="valinta"><input type="checkbox" id="geologinsilmat"> Geologin silmät (näytä kallioperä)</label>
-    <details id="selite"><summary>Kivilajit</summary><ul id="selitelista"></ul></details>
-    <p class="ohje">Klikkaa karttaa siirtääksesi geologiasi. Vieritä zoomataksesi, raahaa siirtääksesi karttaa.</p>
-  </aside>
+  </section>
+  <section class="paneeli" id="paneeli-kivet" hidden>
+    <header>Kallioperä <button class="sulje" aria-label="Sulje">×</button></header>
+    <label class="valinta"><input type="checkbox" id="geologinsilmat"> Geologin silmät</label>
+    <ul id="selitelista"></ul>
+  </section>
+  <section class="paneeli" id="paneeli-ohje" hidden>
+    <header>Ohje <button class="sulje" aria-label="Sulje">×</button></header>
+    <p>Klikkaa ruutua siirtääksesi geologisi. Vieritä tai nipistä zoomataksesi ja raahaa siirtääksesi karttaa.</p>
+    <p>Kaverit pääsevät samaan peliin samalla linkillä.</p>
+  </section>
+  </div>
 </div>
 <script src="lauta.js"></script>
 <script src="peli.js"></script>

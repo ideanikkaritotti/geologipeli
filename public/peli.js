@@ -49,9 +49,9 @@ $("liitylomake").addEventListener("submit", (e) => {
 function yhdista(nimi, hahmo, huone) {
   const prot = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${prot}//${location.host}/ws/${encodeURIComponent(huone)}`);
-  ws.onopen = () => { $("tila").textContent = "Yhdistetty"; ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo })); };
+  ws.onopen = () => { $("tila").textContent = "yhdistetty"; $("tilapilleri").classList.add("yhdistetty"); ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo })); };
   ws.onclose = () => {
-    $("tila").textContent = "Yhteys katkesi, yhdistetään uudelleen…";
+    $("tila").textContent = "yhdistetään uudelleen…"; $("tilapilleri").classList.remove("yhdistetty");
     setTimeout(() => yhdista(nimi, hahmo, huone), 2000);
   };
   ws.onmessage = (e) => kasitteleViesti(JSON.parse(e.data));
@@ -99,6 +99,7 @@ function lisaaPelaaja(p) {
 function sijoita(p) { p.el.style.left = p.x * 100 + "%"; p.el.style.top = p.y * 100 + "%"; }
 
 function paivitaLista() {
+  $("pelaajamaara").textContent = pelaajat.size || "";
   const ul = $("pelaajalista");
   ul.innerHTML = "";
   for (const p of pelaajat.values()) {
@@ -122,6 +123,10 @@ function chatRivi(lahettaja, teksti) {
   d.appendChild(document.createTextNode(teksti));
   $("chatloki").appendChild(d);
   $("chatloki").scrollTop = 1e9;
+  if (lahettaja && $("paneeli-chat").hidden) {
+    // uusi viesti suljetussa chatissa: laskuri pallonappiin
+    const m = $("chatuudet"); m.hidden = false; m.textContent = (Number(m.textContent) || 0) + 1;
+  }
 }
 
 $("chatlomake").addEventListener("submit", (e) => {
@@ -166,7 +171,7 @@ ikkuna.addEventListener("pointerdown", (e) => {
   ikkuna.setPointerCapture(e.pointerId);
 });
 ikkuna.addEventListener("pointermove", (e) => {
-  naytaRuutu(ruutuKohdassa(e));
+  naytaRuutu(ruutuKohdassa(e), e);
   if (!raahaus) return;
   const dx = e.clientX - raahaus.sx, dy = e.clientY - raahaus.sy;
   if (Math.abs(dx) + Math.abs(dy) > 5) raahaus.liikkui = true;
@@ -200,14 +205,31 @@ function ruudunNimi(r, k) {
   // Iso ruutu kirjain+numero (esim. D7), pieni ruutu 1–9 sen sisällä
   return `${String.fromCharCode(65 + Math.floor(k / lauta.iso))}${Math.floor(r / lauta.iso) + 1}.${(r % lauta.iso) * lauta.iso + (k % lauta.iso) + 1}`;
 }
-function naytaRuutu(ruutu) {
-  const kor = $("korostus");
-  if (!ruutu) { kor.style.display = "none"; $("ruututieto").textContent = "Vie hiiri ruudun päälle"; return; }
+function naytaRuutu(ruutu, e) {
+  const kor = $("korostus"), tieto = $("ruututieto");
+  if (!ruutu) { kor.style.display = "none"; tieto.hidden = true; return; }
   kor.style.display = "block";
   kor.style.left = REUNA + ruutu.k * RUUTU + "px"; kor.style.top = REUNA + ruutu.r * RUUTU + "px";
   kor.style.width = kor.style.height = RUUTU + "px";
-  $("ruututieto").innerHTML = `<b>Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</b> · ${KIVET[ruutu.tyyppi].nimi}`;
+  tieto.hidden = false;
+  tieto.innerHTML = `<i style="background:${KIVET[ruutu.tyyppi].vari}"></i><b>${ruudunNimi(ruutu.r, ruutu.k)}</b> · ${KIVET[ruutu.tyyppi].nimi}`;
+  const r = $("peli").getBoundingClientRect();
+  tieto.style.left = e.clientX - r.left + 16 + "px"; tieto.style.top = e.clientY - r.top + 18 + "px";
 }
+ikkuna.addEventListener("pointerleave", () => naytaRuutu(null));
+
+// --- Pallonapit ja kelluvat paneelit ---
+function asetaPaneeli(id, auki) {
+  const p = $(id), nappi = document.querySelector(`[data-paneeli="${id}"]`);
+  p.hidden = !auki; nappi.classList.toggle("auki", auki);
+  if (auki) {
+    if (id === "paneeli-chat") { $("chatuudet").hidden = true; $("chatuudet").textContent = ""; $("chatloki").scrollTop = 1e9; }
+  }
+  const tila = JSON.parse(localStorage.getItem("paneelit") || "{}"); tila[id] = auki;
+  localStorage.setItem("paneelit", JSON.stringify(tila));
+}
+document.querySelectorAll(".pallo-nappi").forEach((n) => n.addEventListener("click", () => asetaPaneeli(n.dataset.paneeli, $(n.dataset.paneeli).hidden)));
+document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("click", () => asetaPaneeli(n.closest(".paneeli").id, false)));
 for (const [k, v] of Object.entries(KIVET)) {
   const li = document.createElement("li");
   li.innerHTML = `<i style="background:${v.vari}"></i>${v.nimi}`;
@@ -246,3 +268,6 @@ function kaynnista() {
   const huone = (location.hash.slice(1).toLowerCase().match(/^[a-z0-9_-]{1,32}$/) || ["aula"])[0];
   aloitaPeli(nimi, hahmo, huone);
 }
+
+// Palauta aiemmin auki olleet paneelit
+for (const [id, auki] of Object.entries(JSON.parse(localStorage.getItem("paneelit") || "{}"))) if (auki && $(id)) asetaPaneeli(id, true);
