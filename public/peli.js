@@ -331,22 +331,11 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=20").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=22").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
-  // selite karttaselitteen yksiköistä
-  $("selitelista").innerHTML = "";
-  for (const y of kivet.yksikot) {
-    const li = document.createElement("li");
-    li.innerHTML = `<i style="background:${y.vari}"></i>${y.nimi}`;
-    const i = $("selitelista").children.length;
-    li.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") korostaKivilaji(i); });
-    li.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") korostaKivilaji(-1); });
-    li.addEventListener("click", (e) => { if (e.pointerType !== "mouse") korostaKivilaji(korostettuKivi === i ? -1 : i); });
-    $("selitelista").appendChild(li);
-  }
   await piirraLauta(kuva, data);
-  karttaData = data; rakennaMalmilista(); piirraMalmikerros();
+  karttaData = data; rakennaSelite(); paivitaKorostus();
   kaynnista();
 });
 
@@ -367,83 +356,71 @@ function koostumus(r, k) {
   return (kivitiedot.ruudut[`${r},${k}`] || []).map(([i, p]) => [kivitiedot.yksikot[i], p]);
 }
 
-// Kivilajin korostus: kun selitteen kivilajin päällä on hiiri (tai sitä napautetaan),
-// kartalla näytetään vain kyseisen kivilajin alueet; muut korostukset (puistot, malmit, kaupungit) piiloon.
-let pohjakuva = null, korostettuKivi = -1;
-lataaKuva("pohjakartta.webp").then((k) => { pohjakuva = k; });
-function korostaKivilaji(i) {
-  if (i === korostettuKivi) return;
-  korostettuKivi = i;
+// --- Kallioperäpaneeli: kivilajien selite + malmivalinnat ---
+// Hiiri kivilajin päällä (puhelimella napautus) korostaa sen kivilajin alueet. Ruksitut malmit
+// korostavat pysyvästi kaikkien niiden kivilajien alueet, joista malmia voi löytyä.
+// Korostuksen ajaksi muut merkinnät (puistot, kaupungit, kraatterit) piilotetaan.
+let pohjakuva = null, karttaData = null, hoverKivi = -1;
+lataaKuva("pohjakartta.webp").then((k) => { pohjakuva = k; paivitaKorostus(); });
+const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]").filter((id) => MALMIT.some((m) => m.id === id)));
+const kivilajinMalmi = (i) => MALMIT.find((m) => m.id === KIVILAJIN_MALMI[kivitiedot.yksikot[i].nimi]);
+const kivilajiLaudalla = (i) => kivitiedot.kivikartta.some((rivi) => rivi.includes(String.fromCharCode(97 + i)));
+
+function rakennaSelite() {
+  const lista = $("selitelista");
+  lista.innerHTML = "";
+  kivitiedot.yksikot.forEach((y, i) => {
+    const m = kivilajinMalmi(i), laudalla = kivilajiLaudalla(i);
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="kivinimi"><i style="background:${y.vari}"></i>${y.nimi}</span>` + (m && laudalla
+      ? `<label class="malmivalinta" title="Korosta kivilajit, joista löytyy: ${m.nimi}"><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}>${m.nimi}</label>`
+      : `<span class="malmivalinta tyhja">${laudalla ? "–" : "ei laudalla"}</span>`);
+    const nimi = li.querySelector(".kivinimi");
+    nimi.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hoverKivi = i; paivitaKorostus(); } });
+    nimi.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hoverKivi = -1; paivitaKorostus(); } });
+    nimi.addEventListener("click", (e) => { if (e.pointerType !== "mouse") { hoverKivi = hoverKivi === i ? -1 : i; paivitaKorostus(); } });
+    const ruksi = li.querySelector("input");
+    if (ruksi) ruksi.addEventListener("change", () => {
+      ruksi.checked ? valitutMalmit.add(ruksi.value) : valitutMalmit.delete(ruksi.value);
+      lista.querySelectorAll(`input[value="${ruksi.value}"]`).forEach((x) => { x.checked = ruksi.checked; });  // sama malmi usealla rivillä
+      paivitaKorostus();
+    });
+    lista.appendChild(li);
+  });
+  for (const id of [...valitutMalmit]) if (!kivitiedot.yksikot.some((_, i) => kivilajinMalmi(i)?.id === id && kivilajiLaudalla(i))) valitutMalmit.delete(id);
+}
+
+function paivitaKorostus() {
+  localStorage.setItem("malmisuodatin", JSON.stringify([...valitutMalmit]));
+  const maara = $("malmimaara");
+  maara.hidden = !valitutMalmit.size; maara.textContent = valitutMalmit.size || "";
   const k = $("kivikerros");
-  document.querySelectorAll("#selitelista li").forEach((li, j) => li.classList.toggle("valittu", j === i));
-  kartta.classList.toggle("kivikorostus", i >= 0);
-  k.hidden = i < 0 || !pohjakuva || !karttaData;
+  if (!kivitiedot || !karttaData || !pohjakuva) { k.hidden = true; return; }
+  const kivet = hoverKivi >= 0 ? [hoverKivi]
+    : kivitiedot.yksikot.map((_, i) => i).filter((i) => valitutMalmit.has(kivilajinMalmi(i)?.id));
+  document.querySelectorAll("#selitelista li").forEach((li, j) => li.classList.toggle("valittu", kivet.includes(j)));
+  kartta.classList.toggle("kivikorostus", kivet.length > 0);
+  k.hidden = !kivet.length;
   if (k.hidden) return;
   k.width = kuva.width; k.height = kuva.height;
   const c = k.getContext("2d"), W = karttaData.km.leveys * KM, H = karttaData.km.korkeus * KM;
+  const px = kivitiedot.kivikartta_res * KM;
   c.translate(REUNA, REUNA);
   c.drawImage(pohjakuva, 0, 0, W, H);                       // puhdas pohja ilman merkintöjä
   c.fillStyle = "rgba(14,10,6,.68)"; c.fillRect(0, 0, W, H);
-  const px = kivitiedot.kivikartta_res * KM, merkki = String.fromCharCode(97 + i), alue = new Path2D();
-  kivitiedot.kivikartta.forEach((rivi, y) => { for (let x = 0; x < rivi.length; x++) if (rivi[x] === merkki) alue.rect(x * px, y * px, px, px); });
-  c.save(); c.clip(alue); c.drawImage(pohjakuva, 0, 0, W, H);   // kivilajin alueet täysin kirkkaina
-  c.fillStyle = kivitiedot.yksikot[i].vari; c.globalAlpha = 0.3; c.fillRect(0, 0, W, H); c.restore();
+  for (const i of kivet) {
+    const merkki = String.fromCharCode(97 + i), alue = new Path2D();
+    kivitiedot.kivikartta.forEach((rivi, y) => { for (let x = 0; x < rivi.length; x++) if (rivi[x] === merkki) alue.rect(x * px, y * px, px, px); });
+    c.save(); c.clip(alue); c.drawImage(pohjakuva, 0, 0, W, H);   // kivilajin alueet täysin kirkkaina
+    c.fillStyle = kivitiedot.yksikot[i].vari; c.globalAlpha = 0.3; c.fillRect(0, 0, W, H); c.restore();
+  }
   c.strokeStyle = "rgba(255,240,200,.12)"; c.lineWidth = 1;    // ruudukko suunnistamisen tueksi
   for (let r = 0; r < karttaData.rivit; r++) for (let s = 0; s < karttaData.sarakkeet; s++)
     if (karttaData.ruudut[r][s] !== ".") c.strokeRect(s * RUUTU, r * RUUTU, RUUTU, RUUTU);
 }
-// --- Malmisuodatin: korostaa ruudut, joista valittuja malmeja voi löytyä ---
-let karttaData = null;
-const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]").filter((id) => MALMIT.some((m) => m.id === id)));
-// Suodattimessa näytetään vain malmit, joita löytyy jostain pelin maaruudusta
-function laudanMalmit() {
-  if (!karttaData) return [];
-  const loytyy = new Set();
-  for (const avain of Object.keys(kivitiedot.ruudut)) {
-    const [r, s] = avain.split(",").map(Number);
-    if ((karttaData.ruudut[r]?.[s] ?? ".") === ".") continue;
-    for (const [m] of malmipotentiaali(koostumus(r, s))) loytyy.add(m.id);
-  }
-  return MALMIT.filter((m) => loytyy.has(m.id));
-}
-function rakennaMalmilista() {
-  const malmit = laudanMalmit();
-  for (const id of [...valitutMalmit]) if (karttaData && !malmit.some((m) => m.id === id)) valitutMalmit.delete(id);
-  $("malmilista").innerHTML = malmit.map((m) =>
-    `<li><label class="valinta"><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><i style="background:${m.vari}"></i>${m.nimi}</label></li>`).join("");
-  $("malmilista").querySelectorAll("input").forEach((x) => x.addEventListener("change", () => {
-    x.checked ? valitutMalmit.add(x.value) : valitutMalmit.delete(x.value); piirraMalmikerros();
-  }));
-}
-function piirraMalmikerros() {
-  localStorage.setItem("malmisuodatin", JSON.stringify([...valitutMalmit]));
-  const k = $("malmikerros"), maara = $("malmimaara");
-  maara.hidden = !valitutMalmit.size; maara.textContent = valitutMalmit.size || "";
-  k.hidden = !valitutMalmit.size || !karttaData;
-  if (k.hidden) return;
-  k.width = kuva.width; k.height = kuva.height;
-  const c = k.getContext("2d");
-  c.fillStyle = "rgba(16,11,6,.6)"; c.fillRect(0, 0, k.width, k.height);   // kaikki himmeäksi
-  c.translate(REUNA, REUNA);
-  const himmennys = [0, 0.44, 0.14, 0];
-  for (const avain of Object.keys(kivitiedot.ruudut)) {
-    const [r, s] = avain.split(",").map(Number);
-    if (karttaData.ruudut[r]?.[s] === "." || karttaData.ruudut[r]?.[s] === undefined) continue;   // vain pelin maaruudut
-    const paras = malmipotentiaali(koostumus(r, s)).find(([m]) => valitutMalmit.has(m.id));
-    if (!paras) continue;
-    const [m, , taso] = paras, x = s * RUUTU, y = r * RUUTU;
-    c.clearRect(x, y, RUUTU, RUUTU);
-    if (himmennys[taso]) { c.fillStyle = `rgba(16,11,6,${himmennys[taso]})`; c.fillRect(x, y, RUUTU, RUUTU); }
-    if (taso < 2) continue;                    // "vähän": vain hieman kirkkaampi, ei kehystä
-    const l = taso === 3 ? 5 : 2;
-    c.strokeStyle = m.vari; c.globalAlpha = taso === 3 ? 0.95 : 0.6; c.lineWidth = l;
-    c.strokeRect(x + l / 2 + 1, y + l / 2 + 1, RUUTU - l - 2, RUUTU - l - 2);
-    c.globalAlpha = 1;
-  }
-}
-$("malmityhjenna").addEventListener("click", () => { valitutMalmit.clear(); rakennaMalmilista(); piirraMalmikerros(); });
-rakennaMalmilista();
-
+$("malmityhjenna").addEventListener("click", () => {
+  valitutMalmit.clear(); document.querySelectorAll("#selitelista input").forEach((x) => { x.checked = false; }); paivitaKorostus();
+});
 
 function kaynnista() {
   if (NAYTA_ALOITUS) return;

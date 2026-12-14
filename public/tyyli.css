@@ -41,7 +41,11 @@ small { color: #555; }
 .geologi.minä .nimi { outline: 2px solid #222; }
 #kivikerros { position: absolute; left: 0; top: 0; pointer-events: none; }
 #kartta.kivikorostus #malmikerros { display: none; }
-#selitelista li { cursor: pointer; padding: 1px 4px; margin-left: -4px; border-radius: 5px; }
+#selitelista li { padding: 1px 4px; margin-left: -4px; border-radius: 5px; display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+#selitelista .kivinimi { display: flex; gap: .35rem; align-items: center; cursor: pointer; }
+#selitelista .malmivalinta { display: flex; gap: .25rem; align-items: center; justify-content: flex-end; font-size: .8rem; color: #ffd98a; cursor: pointer; white-space: nowrap; }
+#selitelista .malmivalinta input { margin: 0; accent-color: #d98a3a; }
+#selitelista .malmivalinta.tyhja { color: inherit; opacity: .4; cursor: default; }
 #selitelista li:hover, #selitelista li.valittu { background: rgba(255,217,138,.16); }
 #kivikerros[hidden] { display: none; }
 #malmikerros { position: absolute; left: 0; top: 0; pointer-events: none; }
@@ -83,7 +87,7 @@ small { color: #555; }
 .laskuri { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #f4ead6; color: #2a2118; font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
 .laskuri:empty { display: none; }
 .merkki-uusi { background: #d9632f; color: white; }
-#paneelit { position: absolute; top: 12px; right: 70px; bottom: 12px; width: 260px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; z-index: 4; }
+#paneelit { position: absolute; top: 12px; right: 70px; bottom: 12px; width: 360px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; z-index: 4; }
 .paneeli { pointer-events: auto; flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; border-radius: 14px; padding: .55rem .75rem .7rem; font-size: .88rem; z-index: 4; }
 .paneeli[hidden] { display: none; }
 .paneeli header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: .4rem; letter-spacing: .02em; }
