@@ -334,7 +334,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=25").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=27").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   await piirraLauta(kuva, data);
@@ -369,29 +369,38 @@ const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") |
 const kivilajinMalmi = (i) => MALMIT.find((m) => m.id === KIVILAJIN_MALMI[kivitiedot.yksikot[i].nimi]);
 const kivilajiLaudalla = (i) => kivitiedot.kivikartta.some((rivi) => rivi.includes(String.fromCharCode(97 + i)));
 
-// Selite ryhmitellään malmeittain: malmin otsikkorivillä ruksi, alla kivilajit, joista sitä saa.
+// Lyhyet nimet tiiviiseen selitteeseen (koko nimi näkyy vihjeenä)
+const LYHYT_NIMI = {
+  "Kaledonidien kivilajit": "Kaledonidit", "Jotuninen savi- ja hiekkakivi": "Jotuninen hiekkakivi",
+  "Rapakivigraniitti ja kvartsiporfyyri": "Rapakivi", "Diabaasi ja gabro": "Diabaasi ja gabro", "Graniitti": "Graniitti",
+  "Granodioriitti ja kvartsidioriitti": "Granodioriitti", "Gabro, anortosiitti ja peridotiitti": "Gabro ja peridotiitti",
+  "Serpentiniitti ja vuolukivi": "Serpentiniitti", "Metabasaltti, vihreäkivi ja amfiboliitti": "Metabasaltti ja vihreäkivi",
+  "Kiilleliuske, fylliitti ja gneissi": "Kiilleliuske ja gneissi", "Kvartsiitti": "Kvartsiitti",
+  "Peridotiitti-gabro-kerrosintruusio": "Kerrosintruusio", "Karbonatiittikompleksi": "Karbonatiitti",
+  "Pohjagneissi ja granuliitti": "Pohjagneissi",
+};
+// Selite ryhmitellään malmeittain: yksi rivi per malmi (ruksi + nimi), perässä kivilajit, joista sitä saa.
 function rakennaSelite() {
   const lista = $("selitelista");
   lista.innerHTML = "";
   for (const m of MALMIT) {
     const kivet = kivitiedot.yksikot.map((y, i) => [y, i]).filter(([, i]) => kivilajinMalmi(i)?.id === m.id && kivilajiLaudalla(i));
     if (!kivet.length) continue;
-    const otsikko = document.createElement("li");
-    otsikko.className = "malmiryhma";
-    otsikko.innerHTML = `<label><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><b style="color:${m.vari}">${m.nimi}</b></label>`;
-    const ruksi = otsikko.querySelector("input");
+    const rivi = document.createElement("li");
+    rivi.className = "malmiryhma";
+    rivi.innerHTML = `<label><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><b style="color:${m.vari}">${m.nimi}</b></label><span class="kivet"></span>`;
+    const ruksi = rivi.querySelector("input");
     ruksi.addEventListener("change", () => { ruksi.checked ? valitutMalmit.add(m.id) : valitutMalmit.delete(m.id); paivitaKorostus(); });
-    lista.appendChild(otsikko);
     for (const [y, i] of kivet) {
-      const li = document.createElement("li");
-      li.className = "kivirivi-selite"; li.dataset.kivi = i;
-      li.innerHTML = `<span class="kivinimi"><i style="background:${y.vari}"></i>${y.nimi}</span>`;
-      const nimi = li.querySelector(".kivinimi");
+      const nimi = document.createElement("span");
+      nimi.className = "kivinimi"; nimi.dataset.kivi = i; nimi.title = y.nimi;
+      nimi.innerHTML = `<i style="background:${y.vari}"></i>${LYHYT_NIMI[y.nimi] || y.nimi}`;
       nimi.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hoverKivi = i; paivitaKorostus(); } });
       nimi.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hoverKivi = -1; paivitaKorostus(); } });
       nimi.addEventListener("click", (e) => { if (e.pointerType !== "mouse") { hoverKivi = hoverKivi === i ? -1 : i; paivitaKorostus(); } });
-      lista.appendChild(li);
+      rivi.querySelector(".kivet").appendChild(nimi);
     }
+    lista.appendChild(rivi);
   }
   for (const id of [...valitutMalmit]) if (!kivitiedot.yksikot.some((_, i) => kivilajinMalmi(i)?.id === id && kivilajiLaudalla(i))) valitutMalmit.delete(id);
 }
@@ -404,7 +413,7 @@ function paivitaKorostus() {
   if (!kivitiedot || !karttaData || !pohjakuva) { k.hidden = true; return; }
   const kivet = hoverKivi >= 0 ? [hoverKivi]
     : kivitiedot.yksikot.map((_, i) => i).filter((i) => valitutMalmit.has(kivilajinMalmi(i)?.id));
-  document.querySelectorAll("#selitelista li[data-kivi]").forEach((li) => li.classList.toggle("valittu", kivet.includes(+li.dataset.kivi)));
+  document.querySelectorAll("#selitelista [data-kivi]").forEach((el) => el.classList.toggle("valittu", kivet.includes(+el.dataset.kivi)));
   kartta.classList.toggle("kivikorostus", kivet.length > 0);
   k.hidden = !kivet.length;
   if (k.hidden) return;
