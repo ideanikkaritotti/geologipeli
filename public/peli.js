@@ -215,6 +215,8 @@ function naytaRuutu(ruutu, e) {
   const osat = koostumus(ruutu.r, ruutu.k);
   tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
     `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
+    + (onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(`${ruutu.r},${ruutu.k}`);
+      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "")
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
     `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("");
@@ -238,8 +240,9 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json"].map((f) => fetch(f).then((v) => v.json()))).then(async ([data, kivet, kraatterit]) => {
-  lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit;
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f).then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+  lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
+  for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   // selite karttaselitteen yksiköistä
   $("selitelista").innerHTML = "";
   for (const y of kivet.yksikot) {
@@ -251,6 +254,10 @@ Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json"].map((f) => fet
   piirraKivikerros(data);
   kaynnista();
 });
+
+// Kansallispuistoruudut: malminetsintä ja kaivokset näissä laskevat asukkaiden tyytyväisyyttä
+const puistoRuudussa = new Map();
+function onKansallispuisto(r, k) { return puistoRuudussa.has(`${r},${k}`); }
 
 // Kraatterit, joiden alue osuu ruutuun
 function kraatteritRuudussa(r, k) {

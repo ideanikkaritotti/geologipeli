@@ -89,5 +89,7 @@ small { color: #555; }
 .pallo { width: 24px; height: 24px; border-radius: 50%; display: inline-block; border: 2px solid; background: #f3ece0 center 15%/120% no-repeat; flex: none; }
 #chatloki b { filter: brightness(1.7) saturate(.8); }
 #chatloki div[style] { opacity: .7; }
-.kraatteritieto { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--lasireuna); line-height: 1.45; white-space: normal; }
+.kraatteritieto { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--lasireuna); line-height: 1.45; }
 .kraatteritieto b { color: #ffd98a; }
+.kraatteritieto.puisto b { color: #a8e08f; }
+.kraatteritieto i { opacity: .8; }

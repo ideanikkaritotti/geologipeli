@@ -47,6 +47,31 @@ async function piirraLauta(canvas, data) {
   c.save(); c.translate(REUNA, REUNA);
   c.drawImage(pohja, 0, 0, W, H);
 
+  // Kansallispuistot: vihreä viivoitus ja katkoviivaraja puiston ruutujen ympärille
+  const puistoRuudut = new Map();
+  for (const pu of data.kansallispuistot || []) for (const [r, k] of pu.ruudut) puistoRuudut.set(`${r},${k}`, pu);
+  c.save();
+  for (const [avain] of puistoRuudut) {
+    const [r, k] = avain.split(",").map(Number), x = k * RUUTU, y = r * RUUTU;
+    c.save(); c.beginPath(); c.rect(x, y, RUUTU, RUUTU); c.clip();
+    c.fillStyle = "rgba(60,110,50,.22)"; c.fillRect(x, y, RUUTU, RUUTU);
+    c.strokeStyle = "rgba(40,85,35,.45)"; c.lineWidth = 2;
+    for (let d = -RUUTU; d < RUUTU; d += 12) { c.beginPath(); c.moveTo(x + d, y + RUUTU); c.lineTo(x + d + RUUTU, y); c.stroke(); }
+    c.restore();
+  }
+  c.strokeStyle = "#2f5e2a"; c.lineWidth = 3; c.setLineDash([9, 5]); c.lineCap = "round";
+  for (const [avain, pu] of puistoRuudut) {
+    const [r, k] = avain.split(",").map(Number), x = k * RUUTU, y = r * RUUTU;
+    const sama = (rr, kk) => puistoRuudut.get(`${rr},${kk}`) === pu;
+    c.beginPath();
+    if (!sama(r - 1, k)) { c.moveTo(x, y); c.lineTo(x + RUUTU, y); }
+    if (!sama(r + 1, k)) { c.moveTo(x, y + RUUTU); c.lineTo(x + RUUTU, y + RUUTU); }
+    if (!sama(r, k - 1)) { c.moveTo(x, y); c.lineTo(x, y + RUUTU); }
+    if (!sama(r, k + 1)) { c.moveTo(x + RUUTU, y); c.lineTo(x + RUUTU, y + RUUTU); }
+    c.stroke();
+  }
+  c.restore();
+
   // Meteoriittikraatterit: jokainen keskitetään siihen pieneen ruutuun, jossa se oikeasti on.
   // Jos ruutu on jo varattu (Suvasvedet), käytetään lähintä vapaata naapuriruutua.
   const varattu = new Set();
@@ -83,6 +108,19 @@ async function piirraLauta(canvas, data) {
     c.lineWidth = 3.5; c.strokeStyle = "rgba(242,232,206,.9)"; c.strokeText(nimi, x, y);
     c.fillStyle = "#4a2a3a"; c.fillText(nimi, x, y);
   }
+  // Kansallispuistomerkit: pieni vihreä kuusimerkki puiston keskiruudun yläkulmaan
+  for (const pu of data.kansallispuistot || []) {
+    const [r, k] = pu.keski, x = (k + 1) * RUUTU - 15, y = r * RUUTU + 15;
+    puistoMerkki(c, x, y);
+    if (pu.lyhyt) {
+      c.font = "italic bold 15px Georgia, serif"; c.textAlign = "center";
+      const nimi = pu.lyhyt;
+      const ry = Math.min(...pu.ruudut.map((q) => q[0])), kx = pu.ruudut.reduce((a, q) => a + q[1] + 0.5, 0) / pu.ruudut.length;
+      c.lineWidth = 4; c.strokeStyle = "rgba(242,232,206,.95)"; c.strokeText(nimi, kx * RUUTU, ry * RUUTU + 14);
+      c.fillStyle = "#24481f"; c.fillText(nimi, kx * RUUTU, ry * RUUTU + 14);
+    }
+  }
+
   // Kaupunkien nimikyltit ruudun alareunaan
   for (const kp of data.kaupungit) {
     c.font = "bold 14px Georgia, 'Times New Roman', serif";
@@ -131,6 +169,17 @@ async function piirraLauta(canvas, data) {
 }
 
 // --- Kuvitusosat ---
+function puistoMerkki(c, x, y) {
+  c.save();
+  c.fillStyle = "#2f5e2a"; c.strokeStyle = "#f2e8ce"; c.lineWidth = 2;
+  c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = "#f2e8ce";
+  c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 4, y - 1); c.lineTo(x + 2, y - 1); c.lineTo(x + 5.5, y + 4); c.lineTo(x - 5.5, y + 4);
+  c.lineTo(x - 2, y - 1); c.lineTo(x - 4, y - 1); c.closePath(); c.fill();
+  c.fillRect(x - 1, y + 4, 2, 3);
+  c.restore();
+}
+
 function kraatteri(c, x, y, r, rnd) {
   c.save();
   // heittele: säteittäiset musteviivat ja roiskeet
