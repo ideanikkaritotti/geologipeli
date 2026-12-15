@@ -160,10 +160,14 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #galton { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; padding: .6rem .8rem .7rem; border-radius: 16px;
   background: rgba(28, 22, 16, .86); color: var(--teksti); border: 1px solid var(--lasireuna); backdrop-filter: blur(8px); box-shadow: 0 8px 30px #000a; }
 #galton[hidden] { display: none; }
-#galton header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: .2rem; }
+#galton header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: .3rem; }
+#galton { max-height: calc(100% - 16px); }
 #galton .sulje { background: none; border: 0; color: var(--teksti); font-size: 1.2rem; cursor: pointer; opacity: .7; }
 #galtonkangas { display: block; }
-#galtontulokset { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .8rem; font-size: .8rem; min-height: 5.6em; }
+#galtontulokset { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .05rem .7rem; font-size: .72rem; min-height: 3.9em; margin-top: .35rem; max-width: 420px; }
+#galtontulokset div { min-width: 0; white-space: nowrap; }
+#galtontulokset span { overflow: hidden; text-overflow: ellipsis; }
+#galtontulokset b { flex: none; }
 #galtontulokset div { display: flex; gap: .35rem; align-items: center; }
 #galtontulokset b { margin-left: auto; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
@@ -171,4 +175,3 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   #kurssilista .kurssinimi { grid-area: nimi; } #kurssilista canvas { grid-area: viiva; width: 100%; height: 30px; }
   #kurssilista b { grid-area: hinta; } #kurssilista .kurssimuutos { grid-area: muutos; }
 }
-@media (max-width: 600px) { #galton { transform: translate(-50%, -50%) scale(.88); } }
