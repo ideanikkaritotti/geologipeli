@@ -24,3 +24,10 @@ python3 tyokalut/tee_pohjakartta.py <kallioperakartta.jpg> public/   # n. 4 min
 Rantaviivat, järvet, joet ja kaupungit: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 Kivilajit: Suomen kallioperäkartta 1:1 000 000, kohdistettu KKJ-koordinaatistoon (EPSG:2393).
 Pieni ruutu = 20 × 20 km, iso ruutu = 3 × 3 pientä = 60 × 60 km.
+
+## Vuorot ja säännöt
+
+Pelisäännöt ovat palvelimella `src/saannot.js` (vuorot, liikkuminen, toiminnot, piilotetut esiintymät).
+Selaimen puoli on `public/vuorot.js`. Lauta-aineisto sääntöjä varten (kaupunkien ruudut, radat,
+kraatterit, puistot, kivilajien malmipotentiaali) tehdään komennolla `node tyokalut/tee_pelilauta.mjs`
+-> `public/pelilauta.json`.

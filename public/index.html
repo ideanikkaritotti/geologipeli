@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Geologipeli</title>
-<link rel="stylesheet" href="tyyli.css?v=35">
+<link rel="stylesheet" href="tyyli.css?v=36">
 </head>
 <body>
 <div id="liittyminen">
@@ -24,6 +24,7 @@
   <div id="karttaikkuna">
     <div id="kartta">
       <canvas id="karttakuva" aria-label="Suomen kallioperä lautapelikarttana"></canvas>
+      <canvas id="pelikerros"></canvas>
       <canvas id="kivikerros" hidden></canvas>
       <div id="korostus"></div>
       <div id="pelaajakerros"></div>
@@ -37,6 +38,8 @@
   </div>
   <div id="tilapilleri"><span id="tilavalo"></span><span>Huone <b id="huonenimi"></b></span><span id="tila">Yhdistetään…</span></div>
   <div id="ruututieto" hidden></div>
+  <div id="vuoropalkki" hidden></div>
+  <div id="ilmoitus" hidden role="status"></div>
 
   <nav id="pallot" aria-label="Paneelit">
     <button class="pallo-nappi" data-paneeli="paneeli-geologit" title="Geologit" aria-label="Geologit">
@@ -78,18 +81,21 @@
   <section class="paneeli" id="paneeli-porssi" hidden>
     <header><span>Pörssi <small id="porssivuosi"></small></span> <button class="sulje" aria-label="Sulje">×</button></header>
     <ul id="kurssilista"></ul>
-    <button id="vuosinappi" type="button">Vuosi vaihtuu ▶</button>
   </section>
   <section class="paneeli" id="paneeli-ohje" hidden>
     <header>Ohje <button class="sulje" aria-label="Sulje">×</button></header>
     <p>Vieritä tai nipistä kahdella sormella zoomataksesi ja raahaa siirtääksesi karttaa. Vie hiiri ruudun päälle tai napauta ruutua nähdäksesi sen kallioperän ja mitä sieltä voi löytää. Kallioperälaatikossa voit ruksittaa malmeja, jolloin kartta korostaa kivilajit, joista niitä voi löytyä.</p>
     <p>Kaverit pääsevät samaan peliin samalla linkillä.</p>
+    <button id="nollaanappi" type="button">Nollaa peli (aloita alusta)</button>
+    <p><b>Vuoden kulku.</b> Ensin kaikki liikkuvat: kävellen 1 ruutu ilmaiseksi, autolla 2 ruutua (10 🪙), junalla kaupungista toiseen rataverkon kaupunkiin (50 🪙) tai lentäen kaupungista mihin tahansa kaupunkiin (200 🪙). Sitten jokainen tekee omassa ruudussaan 2 toimintoa. Kun kaikki ovat valmiita, vuosi vaihtuu.</p>
+    <p><b>Toiminnot.</b> Etsi: epätarkka arvio malmeista heti. Kairaa (100 🪙): tarkka tieto, mutta kaupungissa asukkaat suuttuvat (−2 suosiota). Kaupungissa voit myydä malmit pörssihintaan ja matkustaa junalla tai lentäen. Vaikuta (100 🪙): perusta tavalliseen ruutuun kansallispuisto, jossa muut eivät voi tehdä mitään ja joka vuoden päästä suojelee ruudun kaikilta; ruudun kaivoslupa perutaan. Kaivoslupa (200 🪙): päätös 2 vuoden päästä, ja se hylätään, jos suosiosi on miinuksella. Kaivos (500 🪙) vaatii luvan ja tuottaa joka vuosi malmia, jonka voit myydä kaupungissa. Kraatterista voi löytyä mitä tahansa malmia. Löytösi näet vain sinä; muut näkevät liput, kaivokset ja kairausreiät.</p>
     <p>Pörssissä malmien hinnat muuttuvat joka vuodenvaihteessa: jokaiselle malmille pudotetaan pallo Galtonin laudalle, ja kouru ratkaisee muutoksen. Keskimmäiset kourut ovat todennäköisimpiä.</p>
   </section>
   </div>
 </div>
-<script src="lauta.js?v=35"></script>
-<script src="peli.js?v=35"></script>
-<script src="porssi.js?v=35"></script>
+<script src="lauta.js?v=36"></script>
+<script src="peli.js?v=36"></script>
+<script src="vuorot.js?v=36"></script>
+<script src="porssi.js?v=36"></script>
 </body>
 </html>

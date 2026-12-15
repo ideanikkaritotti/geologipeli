@@ -76,10 +76,7 @@ function piirraKurssiviiva(cv, arvot, vari, valittu = -1) {
 
 document.querySelector('[data-paneeli="paneeli-porssi"]').addEventListener("click", () => setTimeout(piirraKurssit));
 
-$("vuosinappi").addEventListener("click", () => {
-  if (animaatioKaynnissa || ws?.readyState !== 1) return;
-  ws.send(JSON.stringify({ tyyppi: "vuosi" }));
-});
+// Vuodenvaihde tulee vuoroista (kun kaikki ovat valmiita), ei enää omasta napista.
 
 // --- Galtonin lauta ---
 // Palvelin arpoo jokaiselle malmille 9 vasen/oikea-valintaa -> kouru k (binomijakauma).
@@ -175,7 +172,6 @@ function piirraMohkale(c, x, y, R, kulma, m, muoto) {
 function vuodenvaihde(v) {
   if (v.kourut) kourut = v.kourut;
   animaatioKaynnissa = true;
-  $("vuosinappi").disabled = true;
   clearTimeout(vuodenvaihde.sulku);   // edellisen vuoden sulkuajastin ei saa piilottaa uutta animaatiota
   cancelAnimationFrame(vuodenvaihde.kehys);
   const ikkuna = $("galton"), cv = $("galtonkangas"), tulokset = $("galtontulokset");
@@ -288,7 +284,7 @@ function vuodenvaihde(v) {
     if (!piirra(nyt - alku)) { vuodenvaihde.kehys = requestAnimationFrame(kehys); return; }
     animaatioKaynnissa = false;
     asetaPorssi(v.porssi);
-    $("vuosinappi").disabled = false;
+    paivitaVuoropalkki();
     vuodenvaihde.sulku = setTimeout(() => { $("galton").hidden = true; }, 6000);
   }
   vuodenvaihde.kehys = requestAnimationFrame(kehys);
