@@ -1,6 +1,6 @@
 // Geologipeli – selainasiakas
 const $ = (id) => document.getElementById(id);
-let ws, minunId, pelaajat = new Map();
+let ws, minunId;
 let nakyma = { x: 0, y: 0, z: 1 }; // kartan siirto ja zoom
 
 const HAHMOT = [
@@ -49,7 +49,7 @@ $("liitylomake").addEventListener("submit", (e) => {
 function yhdista(nimi, hahmo, huone) {
   const prot = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${prot}//${location.host}/ws/${encodeURIComponent(huone)}`);
-  ws.onopen = () => { $("tila").textContent = "yhdistetty"; $("tilapilleri").classList.add("yhdistetty"); ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo })); };
+  ws.onopen = () => { $("tila").textContent = "yhdistetty"; $("tilapilleri").classList.add("yhdistetty"); ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo, avain: pelaajaAvain() })); };
   ws.onclose = () => {
     $("tila").textContent = "yhdistetään uudelleen…"; $("tilapilleri").classList.remove("yhdistetty");
     setTimeout(() => yhdista(nimi, hahmo, huone), 2000);
@@ -57,60 +57,22 @@ function yhdista(nimi, hahmo, huone) {
   ws.onmessage = (e) => kasitteleViesti(JSON.parse(e.data));
 }
 
+// Pysyvä pelaaja-avain: sama selain palaa samaan hahmoon (rahat, löydöt, kaivokset)
+function pelaajaAvain() {
+  let a = localStorage.getItem("pelaajaAvain");
+  if (!a) { a = crypto.randomUUID(); localStorage.setItem("pelaajaAvain", a); }
+  return a;
+}
+
 function kasitteleViesti(v) {
+  if (kasitteleVuoroviesti(v)) return; // vuorot.js: tila, tapahtumat, löydöt, nollaus
   switch (v.tyyppi) {
     case "tervetuloa":
-      minunId = v.sinä.id;
-      pelaajat.clear();
-      $("pelaajakerros").innerHTML = "";
-      v.pelaajat.forEach(lisaaPelaaja);
+      minunId = v.id;
       if (v.porssi) asetaPorssi(v.porssi, v.kourut);
       break;
     case "vuosi": vuodenvaihde(v); chatRivi(null, `Vuosi ${v.porssi.vuosi} alkoi – pörssikurssit päivittyivät`); break;
-    case "liittyi": lisaaPelaaja(v.pelaaja); chatRivi(null, `${v.pelaaja.nimi} liittyi peliin`); break;
-    case "poistui": {
-      const p = pelaajat.get(v.id);
-      if (p) { p.el.remove(); pelaajat.delete(v.id); chatRivi(null, `${p.nimi} poistui`); }
-      break;
-    }
-    case "liikkui": {
-      const p = pelaajat.get(v.id);
-      if (p) { p.x = v.x; p.y = v.y; sijoita(p); }
-      break;
-    }
     case "chat": chatRivi(v, v.teksti); break;
-  }
-  paivitaLista();
-}
-
-function lisaaPelaaja(p) {
-  if (pelaajat.has(p.id)) return;
-  const el = document.createElement("div");
-  el.className = "geologi" + (p.id === minunId ? " minä" : "");
-  el.innerHTML = `<div class="nimi"></div><div class="merkki"></div>`;
-  el.querySelector(".nimi").textContent = p.nimi;
-  const m = el.querySelector(".merkki");
-  m.style.backgroundImage = `url(${hahmoKuva(p.hahmo)})`;
-  m.style.borderColor = p.vari;
-  $("pelaajakerros").appendChild(el);
-  p.el = el;
-  pelaajat.set(p.id, p);
-  sijoita(p);
-}
-
-function sijoita(p) { p.el.style.left = p.x * 100 + "%"; p.el.style.top = p.y * 100 + "%"; }
-
-function paivitaLista() {
-  $("pelaajamaara").textContent = pelaajat.size || "";
-  const ul = $("pelaajalista");
-  ul.innerHTML = "";
-  for (const p of pelaajat.values()) {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="pallo"></span><span></span>`;
-    li.firstChild.style.backgroundImage = `url(${hahmoKuva(p.hahmo)})`;
-    li.firstChild.style.borderColor = p.vari;
-    li.lastChild.textContent = p.nimi + (p.id === minunId ? " (sinä)" : "");
-    ul.appendChild(li);
   }
 }
 
@@ -168,8 +130,8 @@ ikkuna.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // Geologinappulat on toistaiseksi piilotettu (käyttäjän pyyntö). Vaihda true, niin ne palaavat.
-const NAYTA_GEOLOGIT = false;
-if (!NAYTA_GEOLOGIT) $("pelaajakerros").hidden = true;
+// Nyt pelissä vuorot: geologit näkyvät ja liikkuvat ruutu kerrallaan (vuorot.js).
+const NAYTA_GEOLOGIT = true;
 
 // Osoittimet: hiiri, kynä ja sormet. Yksi sormi raahaa, kaksi sormea nipistää (zoom + siirto).
 // Napautus ilman liikettä: hiirellä siirtää geologin, kosketuksella näyttää ruudun tiedot.
@@ -211,19 +173,13 @@ function lopetaOsoitin(e) {
   const napautus = e.type === "pointerup" && !ele.liikkui && osoittimet.size === 0 && performance.now() - ele.alku < 600;
   if (napautus) {
     const ruutu = ruutuKohdassa(e);
-    if (e.pointerType === "mouse") { if (NAYTA_GEOLOGIT) siirraGeologi(ruutu); }
-    else naytaRuutu(ruutu, e, true); // kosketus: tietokortti, josta voi siirtää geologin
+    if (e.pointerType === "mouse") { if (liikuRuutuun(ruutu)) naytaRuutu(null); }
+    else naytaRuutu(ruutu, e, true); // kosketus: tietokortti, josta voi liikkua ruutuun
   }
   if (osoittimet.size) aloitaEle(); else ele = null;
 }
 ikkuna.addEventListener("pointerup", lopetaOsoitin);
 ikkuna.addEventListener("pointercancel", lopetaOsoitin);
-function siirraGeologi(ruutu) {
-  if (!ruutu || ws?.readyState !== 1) return;
-  const x = (REUNA + (ruutu.k + 0.5) * RUUTU) / kuva.width;
-  const y = (REUNA + (ruutu.r + 0.5) * RUUTU) / kuva.height;
-  ws.send(JSON.stringify({ tyyppi: "liiku", x, y }));
-}
 // --- Lautaruudukko ---
 let lauta = null;
 function ruutuKohdassa(e) {
@@ -303,13 +259,14 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
     `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
     + malmiHtml(osat)
     + (onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(`${ruutu.r},${ruutu.k}`);
-      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "")
+      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Kansallispuistossa ei saa tehdä mitään.</i></div>`; })() : "")
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
-    `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("");
+    `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}<br><i>Kraatterista voi löytyä mitä tahansa malmia.</i></div>`).join("")
+    + vuoroRuutuHtml(ruutu.r, ruutu.k);
   if (kiinnita) {
-    if (NAYTA_GEOLOGIT) tieto.insertAdjacentHTML("beforeend", `<button id="siirratanne">Siirrä geologi tähän</button>`);
-    if (NAYTA_GEOLOGIT) $("siirratanne").onclick = () => { siirraGeologi(ruutu); naytaRuutu(null, null, true); };
+    const nappi = liikeNappiHtml(ruutu);
+    if (nappi) { tieto.insertAdjacentHTML("beforeend", nappi); $("liikutanne").onclick = () => { liikuRuutuun(ruutu); naytaRuutu(null, null, true); }; }
     tieto.style.left = tieto.style.top = "";
     return;
   }
@@ -335,11 +292,12 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=35").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "pelilauta.json"].map((f) => fetch(f + "?v=36").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, pl]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
+  pelilauta = pl; rakennaRataverkko();
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   await piirraLauta(kuva, data);
-  karttaData = data; rakennaSelite(); paivitaKorostus();
+  karttaData = data; rakennaSelite(); paivitaKorostus(); piirraPelikerros();
   kaynnista();
 });
 
