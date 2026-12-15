@@ -175,37 +175,3 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   #kurssilista .kurssinimi { grid-area: nimi; } #kurssilista canvas { grid-area: viiva; width: 100%; height: 30px; }
   #kurssilista b { grid-area: hinta; } #kurssilista .kurssimuutos { grid-area: muutos; }
 }
-
-/* --- Vuorot: vuoropalkki, pelimerkit, ilmoitukset --- */
-#pelikerros { position: absolute; left: 0; top: 0; pointer-events: none; }
-#kartta.kivikorostus #pelikerros { opacity: .35; }
-#vuoropalkki { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5;
-  width: min(640px, calc(100% - 24px)); padding: .5rem .75rem .6rem; border-radius: 14px; font-size: .86rem;
-  background: var(--lasi); color: var(--teksti); border: 1px solid var(--lasireuna); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 16px #0005; }
-#vuoropalkki[hidden] { display: none; }
-.vuororivi { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: baseline; }
-.vuororivi .vuosi { font-size: 1rem; }
-.vuororivi .vaihe { background: #b5651dd9; padding: 0 .5rem; border-radius: 999px; font-weight: 600; font-size: .8rem; }
-.vuororivi .arvo { font-variant-numeric: tabular-nums; font-weight: 600; }
-.vuoroohje { margin-top: .3rem; line-height: 1.4; }
-.vuoroohje .vihrea { color: #9ff08f; font-weight: 600; } .vuoroohje .keltainen { color: #ffd870; font-weight: 600; }
-#vuoropalkki .napit { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
-#vuoropalkki button { padding: .38rem .6rem; border-radius: 8px; border: 1px solid var(--lasireuna); background: rgba(255,255,255,.1); color: var(--teksti); font-weight: 600; font-size: .82rem; cursor: pointer; }
-#vuoropalkki button:hover:not(:disabled) { background: rgba(255,255,255,.2); }
-#vuoropalkki button:disabled { opacity: .4; cursor: default; }
-#vuoropalkki button.valittu { background: #4a7fb5; }
-#vuoropalkki button.lopeta, #vuoropalkki button[data-valmis] { background: #b5651dd9; margin-left: auto; }
-#vuoropalkki button small { font-weight: 600; color: #ffd98a; }
-#ilmoitus { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 7; max-width: min(520px, calc(100% - 24px)); padding: .45rem .9rem; border-radius: 12px;
-  background: rgba(28,22,16,.88); color: var(--teksti); border: 1px solid #ffd98a66; box-shadow: 0 4px 16px #0007; font-size: .88rem; text-align: center; }
-#ilmoitus[hidden] { display: none; }
-#ruututieto.kiinnitetty { bottom: calc(var(--palkki, 0px) + 22px); }
-#liikutanne { margin-top: .5rem; width: 100%; padding: .55rem; border-radius: 8px; border: 1px solid var(--lasireuna); background: #4a7fb5; color: var(--teksti); font-weight: 600; }
-.malmitieto.omat .malmiotsikko { color: #9fd0ff; }
-#pelaajalista li { display: grid; grid-template-columns: 24px 1fr auto auto; }
-#pelaajalista li.poissa { opacity: .45; }
-#pelaajalista .prahat { font-size: .78rem; opacity: .8; font-variant-numeric: tabular-nums; }
-#paneeli-ohje { overflow-y: auto; }
-#nollaanappi { width: 100%; padding: .45rem; border-radius: 8px; border: 1px solid #f08a7a88; background: rgba(240,138,122,.15); color: var(--teksti); font-weight: 600; cursor: pointer; margin-top: .3rem; }
-#nollaanappi.varmista { background: #c0392bd9; }
-@media (max-width: 600px) { #vuoropalkki { font-size: .8rem; padding: .4rem .55rem .5rem; } #vuoropalkki button { font-size: .76rem; padding: .34rem .45rem; } }
