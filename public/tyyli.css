@@ -209,3 +209,10 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #nollaanappi { width: 100%; padding: .45rem; border-radius: 8px; border: 1px solid #f08a7a88; background: rgba(240,138,122,.15); color: var(--teksti); font-weight: 600; cursor: pointer; margin-top: .3rem; }
 #nollaanappi.varmista { background: #c0392bd9; }
 @media (max-width: 600px) { #vuoropalkki { font-size: .8rem; padding: .4rem .55rem .5rem; } #vuoropalkki button { font-size: .76rem; padding: .34rem .45rem; } }
+
+/* --- Pelinappulat --- */
+.geologi .nappula { display: block; margin: 0 auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); transition: transform .2s ease; transform-origin: 50% 100%; }
+.geologi .nimi { font-size: 11px; padding: 0 4px; margin-bottom: 1px; }
+.geologi.voi-liikkua .nappula { animation: nappulaVihje 1.6s ease-in-out infinite; }
+.geologi.valittu .nappula { transform: translateY(-8px) scale(1.08); filter: drop-shadow(0 0 6px #fff8c0) drop-shadow(0 8px 4px rgba(0,0,0,.4)); animation: none; }
+@keyframes nappulaVihje { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
