@@ -292,7 +292,7 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "pelilauta.json"].map((f) => fetch(f + "?v=36").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, pl]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "pelilauta.json"].map((f) => fetch(f + "?v=37").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, pl]) => {
   lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   pelilauta = pl; rakennaRataverkko();
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);

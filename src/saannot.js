@@ -17,6 +17,7 @@ export const HINNAT = {
 export const ALKURAHAT = 1000;
 export const ALKUSUOSIO = 10;
 export const KAIRAUS_KAUPUNGISSA_SUOSIO = -2; // kairaus kaupungissa suututtaa asukkaat
+export const SUOSIO_MIN = -5, SUOSIO_MAX = 10; // suosiorata laudalla
 export const TOIMINTOJA_VUODESSA = 2;
 export const LUVAN_KESTO = 2;   // vuotta
 export const PUISTON_KESTO = 1; // vuotta
@@ -181,7 +182,7 @@ export function toiminto(peli, p, viesti, vuosi, hinnat) {
       p.tiedot[a] = { laji: "tarkka", malmit: tarkka, vuosi };
       if (!peli.kairaukset.some((x) => x.r === r && x.k === k && x.omistaja === p.id)) peli.kairaukset.push({ r, k, omistaja: p.id });
       let lisa = "";
-      if (ruutu.laji === "kaupunki") { p.suosio += KAIRAUS_KAUPUNGISSA_SUOSIO; lisa = ` Asukkaat suuttuivat (${KAIRAUS_KAUPUNGISSA_SUOSIO} suosiota).`; }
+      if (ruutu.laji === "kaupunki") { p.suosio = Math.max(SUOSIO_MIN, Math.min(SUOSIO_MAX, p.suosio + KAIRAUS_KAUPUNGISSA_SUOSIO)); lisa = ` Asukkaat suuttuivat (${KAIRAUS_KAUPUNGISSA_SUOSIO} suosiota).`; }
       const loydot = Object.entries(tarkka).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
       tulos = { teksti: `${p.nimi} kairasi${ruutu.laji === "kaupunki" ? " keskellä kaupunkia: " + ruutu.nimi : ""}.`,
         oma: (loydot.length ? "Kairaus: " + loydot.map(([m, v]) => `${MALMIN_NIMI[m]} ${"●".repeat(v)}`).join(", ") : "Kairaus: ei malmia.") + lisa };

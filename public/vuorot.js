@@ -180,6 +180,7 @@ function piirraPelikerros() {
   }
   c.setLineDash([]);
   if (!peliTila) { c.restore(); return; }
+  suosiorata(c);
 
   // Liikkumiskohteet
   for (const [a, kohde] of kohteet()) {
@@ -228,6 +229,81 @@ function piirraPelikerros() {
     c.fillStyle = "#f2e8ce"; c.beginPath(); c.arc(x, y - 22, 3.5, 0, 7); c.fill(); c.stroke();
   }
   c.restore();
+}
+
+// --- Suosiorata laudan vasemmassa yläkulmassa (naapurimaiden päällä): −5 … 10 ---
+// Pystysuora mittari, 10 ylimpänä. Jokaisella pelaajalla oman värinen sydän omassa kohdassaan.
+const SUOSIO_MIN = -5, SUOSIO_MAX = 10;
+function suosiorata(c) {
+  const n = SUOSIO_MAX - SUOSIO_MIN + 1, ruutuK = 60, lev = 250, x0 = 22, y0 = 64;
+  const kork = n * ruutuK;
+  c.save();
+  // pohja: paperi musteraamilla ja varjolla
+  c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 14; c.shadowOffsetY = 5;
+  c.fillStyle = "#e9dcbc"; c.beginPath(); c.roundRect(x0, y0 - 50, lev, kork + 62, 12); c.fill();
+  c.shadowColor = "transparent";
+  c.strokeStyle = "#2a2118"; c.lineWidth = 3; c.stroke();
+  c.strokeStyle = "rgba(42,33,24,.45)"; c.lineWidth = 1.2; c.beginPath(); c.roundRect(x0 + 6, y0 - 44, lev - 12, kork + 50, 8); c.stroke();
+  c.fillStyle = "#2a2118"; c.font = "bold 22px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("Suosio", x0 + lev / 2, y0 - 22);
+  const nakyvat = peliTila.pelaajat.filter((p) => p.paikalla || p.id === minunId);
+  for (let i = 0; i < n; i++) {
+    const arvo = SUOSIO_MAX - i, y = y0 + i * ruutuK, x = x0 + 12, w = lev - 24;
+    // väri: punainen (miinus) -> hiekka (0) -> vihreä (plus)
+    const t = arvo < 0 ? arvo / -SUOSIO_MIN : arvo / SUOSIO_MAX;
+    c.fillStyle = arvo < 0 ? `rgba(176,64,46,${0.25 + 0.5 * -t})` : arvo === 0 ? "rgba(190,160,110,.55)" : `rgba(84,134,60,${0.2 + 0.55 * t})`;
+    c.fillRect(x, y, w, ruutuK - 4);
+    c.strokeStyle = "rgba(42,33,24,.7)"; c.lineWidth = 1.5; c.strokeRect(x, y, w, ruutuK - 4);
+    c.fillStyle = "#2a2118"; c.font = `bold ${arvo === 0 ? 24 : 20}px Georgia, serif`;
+    c.fillText(arvo > 0 ? "+" + arvo : String(arvo), x + 24, y + (ruutuK - 4) / 2 + 1);
+    // sydämet tähän kohtaan
+    const taalla = nakyvat.filter((p) => Math.max(SUOSIO_MIN, Math.min(SUOSIO_MAX, p.suosio)) === arvo);
+    taalla.forEach((p, j) => {
+      const askel = Math.min(42, (w - 100) / Math.max(1, taalla.length - 1));
+      sydan3d(c, x + 82 + j * askel + (taalla.length === 1 ? 40 : 0), y + (ruutuK - 4) / 2 + 1, 21, p.vari, p.id === minunId);
+    });
+  }
+  // raja: miinuksella kaivosluvat hylätään
+  const yRaja = y0 + (SUOSIO_MAX + 1) * ruutuK - 2;
+  c.strokeStyle = "#7a2418"; c.lineWidth = 3; c.setLineDash([8, 5]);
+  c.beginPath(); c.moveTo(x0 + 8, yRaja); c.lineTo(x0 + lev - 8, yRaja); c.stroke(); c.setLineDash([]);
+  c.restore();
+}
+
+// Kolmiulotteisen näköinen sydän: varjo, sävytetty täyttö, reunan tummennus ja kiiltoheijastus
+function sydan3d(c, x, y, k, vari, oma) {
+  const polku = new Path2D();
+  polku.moveTo(x, y + k * 0.95);
+  polku.bezierCurveTo(x - k * 1.25, y + k * 0.15, x - k * 1.1, y - k * 0.95, x - k * 0.5, y - k * 0.95);
+  polku.bezierCurveTo(x - k * 0.15, y - k * 0.95, x, y - k * 0.65, x, y - k * 0.45);
+  polku.bezierCurveTo(x, y - k * 0.65, x + k * 0.15, y - k * 0.95, x + k * 0.5, y - k * 0.95);
+  polku.bezierCurveTo(x + k * 1.1, y - k * 0.95, x + k * 1.25, y + k * 0.15, x, y + k * 0.95);
+  c.save();
+  // pudotusvarjo laudalle
+  c.fillStyle = "rgba(20,12,6,.45)";
+  c.beginPath(); c.ellipse(x + k * 0.18, y + k * 0.98, k * 0.8, k * 0.2, 0, 0, 7); c.fill();
+  c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = k * 0.4; c.shadowOffsetX = k * 0.12; c.shadowOffsetY = k * 0.2;
+  // täyttö: valo vasemmalta ylhäältä
+  const g = c.createRadialGradient(x - k * 0.45, y - k * 0.45, k * 0.1, x, y, k * 1.35);
+  g.addColorStop(0, sekoita(vari, "#ffffff", 0.45)); g.addColorStop(0.45, vari); g.addColorStop(1, sekoita(vari, "#000000", 0.55));
+  c.fillStyle = g; c.fill(polku);
+  c.shadowColor = "transparent";
+  // reunan tummennus antaa pyöreyttä
+  c.save(); c.clip(polku);
+  c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = k * 0.35; c.stroke(polku);
+  // kiiltoheijastukset
+  c.fillStyle = "rgba(255,255,255,.75)";
+  c.beginPath(); c.ellipse(x - k * 0.52, y - k * 0.5, k * 0.24, k * 0.13, -0.6, 0, 7); c.fill();
+  c.fillStyle = "rgba(255,255,255,.35)";
+  c.beginPath(); c.ellipse(x + k * 0.45, y - k * 0.58, k * 0.12, k * 0.07, 0.5, 0, 7); c.fill();
+  c.restore();
+  c.strokeStyle = oma ? "#f2e8ce" : "#2a2118"; c.lineWidth = oma ? 2.6 : 1.6; c.stroke(polku);
+  c.restore();
+}
+function sekoita(a, b, t) {
+  const h = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+  const [x, y] = [h(a), h(b)];
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",")})`;
 }
 
 // --- Vuoropalkki: vuosi, vaihe, rahat ja toiminnot ---
