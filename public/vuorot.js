@@ -4,6 +4,7 @@
 
 let peliTila = null, omaTila = null, pelivuosi = 1, pelilauta = null;
 let matkatila = null; // "juna" | "lento" kun valitaan kohdekaupunkia
+let nappulaValittu = false; // liikkumisruudut näkyvät vasta, kun omaa nappulaa painetaan
 const MALMI = (id) => MALMIT.find((m) => m.id === id) || { nimi: id, vari: "#ccc" };
 const kolikot = (n) => `${n.toLocaleString("fi-FI")} 🪙`;
 const ruutuAvain = (r, k) => `${r},${k}`;
@@ -54,7 +55,7 @@ function kohteet() {
     }
     return tulos;
   }
-  if (!liike) return tulos;
+  if (!liike || !nappulaValittu) return tulos;
   for (let dr = -2; dr <= 2; dr++) for (let dk = -2; dk <= 2; dk++) {
     const d = Math.max(Math.abs(dr), Math.abs(dk)), r = m.r + dr, k = m.k + dk;
     if (!d || !onMaata(r, k)) continue;
@@ -64,15 +65,25 @@ function kohteet() {
 }
 
 const TAVAN_NIMI = { kavele: "Kävele", auto: "Aja autolla", juna: "Matkusta junalla", lento: "Lennä" };
+// Oman nappulan painallus: liikkumisvaiheessa näyttää tai piilottaa ruudut, joihin voi liikkua
+function painaNappulaa(ruutu) {
+  const m = minä();
+  if (!ruutu || !m || ruutu.r !== m.r || ruutu.k !== m.k || matkatila) return false;
+  if (peliTila.vaihe !== "liike" || m.liikkunut) return false;
+  nappulaValittu = !nappulaValittu;
+  paivitaGeologit(); piirraPelikerros(); paivitaVuoropalkki();
+  return true;
+}
 function liikuRuutuun(ruutu) {
   if (!ruutu || ws?.readyState !== 1) return false;
+  if (painaNappulaa(ruutu)) return true;
   const kohde = kohteet().get(ruutuAvain(ruutu.r, ruutu.k));
   if (!kohde) return false;
   const m = minä();
   if (kohde.hinta > m.rahat) { ilmoitus("Rahat eivät riitä."); return true; }
   if (peliTila.vaihe === "toiminta") ws.send(JSON.stringify({ tyyppi: "toiminto", laji: kohde.tapa, r: ruutu.r, k: ruutu.k }));
   else ws.send(JSON.stringify({ tyyppi: "siirry", tapa: kohde.tapa, r: ruutu.r, k: ruutu.k }));
-  matkatila = null;
+  matkatila = null; nappulaValittu = false;
   return true;
 }
 function liikeNappiHtml(ruutu) {
@@ -85,6 +96,7 @@ function liikeNappiHtml(ruutu) {
 function kasitteleVuoroviesti(v) {
   switch (v.tyyppi) {
     case "tila":
+      if (v.tila.vaihe !== "liike") nappulaValittu = false;
       peliTila = v.tila; omaTila = v.oma; pelivuosi = v.vuosi; minunId = v.oma.id;
       paivitaGeologit(); piirraPelikerros(); paivitaVuoropalkki();
       if (!kasitteleVuoroviesti.keskitetty) { kasitteleVuoroviesti.keskitetty = true; keskitaMinuun(); }
@@ -129,16 +141,18 @@ function paivitaGeologit() {
     let el = kerros.querySelector(`[data-id="${p.id}"]`);
     if (!el) {
       el = document.createElement("div"); el.dataset.id = p.id;
-      el.innerHTML = `<div class="nimi"></div><div class="merkki"></div>`;
+      el.innerHTML = `<div class="nimi"></div>${nappulaSvg(p.id, p.vari)}`;
+      el.dataset.vari = p.vari;
       kerros.appendChild(el);
     }
-    el.className = "geologi" + (p.id === minunId ? " minä" : "");
+    if (el.dataset.vari !== p.vari) { el.querySelector("svg").outerHTML = nappulaSvg(p.id, p.vari); el.dataset.vari = p.vari; }
+    const oma = p.id === minunId;
+    el.className = "geologi" + (oma ? " minä" : "") + (oma && nappulaValittu ? " valittu" : "")
+      + (oma && peliTila.vaihe === "liike" && !p.liikkunut && !matkatila ? " voi-liikkua" : "");
     el.querySelector(".nimi").textContent = p.nimi;
-    const mk = el.querySelector(".merkki");
-    mk.style.backgroundImage = `url(${hahmoKuva(p.hahmo)})`; mk.style.borderColor = p.vari;
     const siirto = (i - (ryhma.length - 1) / 2) * RUUTU * 0.42;
     el.style.left = REUNA + (p.k + 0.5) * RUUTU + siirto + "px";
-    el.style.top = REUNA + (p.r + 0.5) * RUUTU + "px";
+    el.style.top = REUNA + (p.r + 0.85) * RUUTU + "px";
     el.style.zIndex = p.id === minunId ? 2 : 1;
   });
   for (const el of [...kerros.children]) if (!olemassa.has(el.dataset.id)) el.remove();
@@ -156,6 +170,23 @@ function paivitaGeologit() {
     ul.appendChild(li);
   }
   $("pelaajamaara").textContent = peliTila.pelaajat.filter((p) => p.paikalla).length || "";
+}
+// Pelinappula: klassinen sorvattu nappula pelaajan värissä, valo vasemmalta ylhäältä
+function nappulaSvg(id, vari) {
+  const v = (t) => sekoita(vari, t > 0 ? "#ffffff" : "#000000", Math.abs(t)), g = `n${id}`;
+  return `<svg class="nappula" viewBox="0 0 48 64" width="52" height="70" aria-hidden="true">
+    <defs>
+      <linearGradient id="${g}r" x1="0" x2="1"><stop offset="0" stop-color="${v(.35)}"/><stop offset=".38" stop-color="${vari}"/><stop offset="1" stop-color="${v(-.6)}"/></linearGradient>
+      <radialGradient id="${g}p" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="${v(.6)}"/><stop offset=".45" stop-color="${vari}"/><stop offset="1" stop-color="${v(-.55)}"/></radialGradient>
+    </defs>
+    <ellipse cx="25" cy="60" rx="20" ry="4" fill="rgba(20,12,6,.45)"/>
+    <path d="M6 55 Q6 49 12 48 L36 48 Q42 49 42 55 Q42 59 24 59 Q6 59 6 55Z" fill="url(#${g}r)" stroke="#2a2118" stroke-width="1.6"/>
+    <path d="M12 48 Q16 38 18 27 L30 27 Q32 38 36 48Z" fill="url(#${g}r)" stroke="#2a2118" stroke-width="1.6"/>
+    <ellipse cx="24" cy="27" rx="9.5" ry="3" fill="url(#${g}r)" stroke="#2a2118" stroke-width="1.6"/>
+    <circle cx="24" cy="15" r="11" fill="url(#${g}p)" stroke="#2a2118" stroke-width="1.6"/>
+    <ellipse cx="19.5" cy="10.5" rx="3.6" ry="2.2" fill="rgba(255,255,255,.7)" transform="rotate(-30 19.5 10.5)"/>
+    <path d="M15 51 Q24 53 33 51" stroke="rgba(255,255,255,.35)" stroke-width="1.4" fill="none"/>
+  </svg>`;
 }
 const valmiina = (p) => (peliTila.vaihe === "liike" ? p.liikkunut : p.valmis);
 
@@ -345,7 +376,8 @@ function paivitaVuoropalkki() {
   };
   if (peliTila.vaihe === "liike" && !m.liikkunut) {
     html += `<div class="vuoroohje">${matkatila ? `Valitse kohdekaupunki (${matkatila === "juna" ? "junalla vain rataverkon kaupunkeihin" : "lennolla mihin tahansa kaupunkiin"}).`
-      : `Olet ruudussa <b>${paikka}</b>. Valitse kartalta: <span class="vihrea">vihreä</span> kävellen, <span class="keltainen">keltainen</span> autolla ${peliTila.hinnat.auto} 🪙.`}</div>
+      : nappulaValittu ? `Olet ruudussa <b>${paikka}</b>. Valitse kartalta: <span class="vihrea">vihreä</span> kävellen, <span class="keltainen">keltainen</span> autolla ${peliTila.hinnat.auto} 🪙.`
+      : `Olet ruudussa <b>${paikka}</b>. Paina nappulaasi nähdäksesi, minne voit liikkua.`}</div>
       <div class="napit">${matkaNapit}${matkatila ? `<button data-peru>Peru</button>` : ""}<button data-valmis>Pysy paikallasi</button></div>`;
   } else if (peliTila.vaihe === "toiminta" && !m.valmis && m.toimintoja > 0) {
     const kielletty = ruutu.laji === "puisto" || ruutu.laji === "varattu";
