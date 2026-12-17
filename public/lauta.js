@@ -79,7 +79,6 @@ async function piirraLauta(canvas, data, pohja, vaihtoehdot = {}) {
   }
   data.tiet = data.tiet || laskeTiet(data);
   piirraTiet(c, data.tiet);
-  for (const kp of data.kaupungit) kyla(c, (kp.k + 0.5) * RUUTU, (kp.r + 0.5) * RUUTU - 6, rnd);
   const kraatteriSade = (kr) => 9 + Math.min(kr.lapimitta, 17) / 17 * 12; // mahtuu ruutuun heitteleineen
   for (const kr of data.kraatterit || []) kraatteri(c, (kr.k + 0.5) * RUUTU, (kr.r + 0.5) * RUUTU, kraatteriSade(kr), rnd);
   c.font = "italic bold 13px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -88,16 +87,7 @@ async function piirraLauta(canvas, data, pohja, vaihtoehdot = {}) {
     c.lineWidth = 3.5; c.strokeStyle = "rgba(242,232,206,.9)"; c.strokeText(nimi, x, y);
     c.fillStyle = "#4a2a3a"; c.fillText(nimi, x, y);
   }
-  // Kaupunkien nimikyltit ruudun alareunaan
-  for (const kp of data.kaupungit) {
-    c.font = "bold 14px Georgia, 'Times New Roman', serif";
-    const x = (kp.k + 0.5) * RUUTU, y = (kp.r + 1) * RUUTU - 11;
-    const w = Math.min(c.measureText(kp.nimi).width + 12, RUUTU + 24);
-    c.fillStyle = "rgba(242,232,206,.92)"; c.strokeStyle = VARI.muste; c.lineWidth = 1.3;
-    c.beginPath(); c.roundRect(x - w / 2, y - 9, w, 18, 4); c.fill(); c.stroke();
-    c.fillStyle = VARI.muste; c.fillText(kp.nimi, x, y + 1, w - 8);
-  }
-
+  if (!vaihtoehdot.metsa) piirraKaupungit(c, data);   // metsän kanssa kaupungit piirretään metsän päälle
   if (!vaihtoehdot.metsa) piirraRuudukko(c, data);
   const S = data.sarakkeet, R = data.rivit, I = data.iso;   // metsän kanssa ruudukko piirretään metsän päälle
   c.restore();
@@ -188,41 +178,77 @@ function piirraRuudukko(c, data) {
   }
 }
 
+// Kaupungit: kylä ruudun keskelle ja nimikyltti ruudun alareunaan
+function piirraKaupungit(c, data) {
+  const rnd = siemen(2024);
+  c.save(); c.textAlign = "center"; c.textBaseline = "middle";
+  for (const kp of data.kaupungit) kyla(c, (kp.k + 0.5) * RUUTU, (kp.r + 0.5) * RUUTU - 6, rnd);
+  // Kaupunkien nimikyltit ruudun alareunaan
+  for (const kp of data.kaupungit) {
+    c.font = "bold 14px Georgia, 'Times New Roman', serif";
+    const x = (kp.k + 0.5) * RUUTU, y = (kp.r + 1) * RUUTU - 11;
+    const w = Math.min(c.measureText(kp.nimi).width + 12, RUUTU + 24);
+    c.fillStyle = "rgba(242,232,206,.92)"; c.strokeStyle = VARI.muste; c.lineWidth = 1.3;
+    c.beginPath(); c.roundRect(x - w / 2, y - 9, w, 18, 4); c.fill(); c.stroke();
+    c.fillStyle = VARI.muste; c.fillText(kp.nimi, x, y + 1, w - 8);
+  }
+
+  c.restore();
+}
+
 // --- Tieverkko kaupunkien välillä ---
 // Kaupungit yhdistetään "ahneella harvalla verkolla": parit lyhimmästä alkaen, ja tie rakennetaan,
 // jos verkkoa pitkin matka olisi yli 1,4-kertainen linnuntiehen verrattuna. Jokainen tie haetaan
 // A*-haulla 2 km:n maskilla (maa halpa, järvi kallis, meri/ulkomaa hyvin kallis) ja olemassa
 // olevia teitä suositaan, jolloin tiet yhtyvät luontevasti. Tulos: [{pisteet: [[x, y] km], lautta: [bool]}]
+// Erikoisyhteydet (käyttäjän toiveet): rata Joensuusta Kuopioon pohjoista kautta (Outokummun
+// suunnalta) ja laivareitti Maarianhaminasta Turkuun. Maarianhamina ei kuulu tieverkkoon.
+const RATA_JOENSUU_KUOPIO = { mista: "Joensuu", minne: "Kuopio", kautta: [[548, 828], [512, 812]] };
+const LAIVAREITIT = [{ mista: "Maarianhamina", minne: "Turku", kautta: [[62, 1097], [95, 1106], [140, 1112]] }];
+
 function laskeTiet(data) {
   const m = data.maski; if (!m) return [];
   const res = m.res, L = m.rivit[0].length, K = m.rivit.length, p = data.pieni;
-  const kaup = data.kaupungit.map((kp) => ({ x: (kp.k + 0.5) * p, y: (kp.r + 0.5) * p }));
+  const kaup = data.kaupungit.map((kp) => ({ nimi: kp.nimi, x: (kp.k + 0.5) * p, y: (kp.r + 0.5) * p }));
+  const indeksi = (nimi) => kaup.findIndex((k) => k.nimi === nimi);
+  const saarella = new Set(LAIVAREITIT.map((l) => indeksi(l.mista)));
   const n = kaup.length, et = (a, b) => Math.hypot(kaup[a].x - kaup[b].x, kaup[a].y - kaup[b].y);
   const verkko = Array.from({ length: n }, () => Array(n).fill(Infinity));
   for (let i = 0; i < n; i++) verkko[i][i] = 0;
-  const parit = [];
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) parit.push([et(i, j), i, j]);
-  parit.sort((a, b) => a[0] - b[0]);
-  const kaaret = [];
-  for (const [d, i, j] of parit) {
-    if (verkko[i][j] <= 1.4 * d) continue;
-    kaaret.push([i, j]);
+  const lisaaKaari = (i, j, d) => {
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {   // Floyd-päivitys uudella kaarella
       const v = Math.min(verkko[a][i] + d + verkko[j][b], verkko[a][j] + d + verkko[i][b]);
       if (v < verkko[a][b]) verkko[a][b] = v;
     }
+  };
+  // Rata lasketaan verkkoon valmiiksi, jottei Joensuun ja Kuopion väliin tule erillistä tietä
+  const ri = indeksi(RATA_JOENSUU_KUOPIO.mista), rj = indeksi(RATA_JOENSUU_KUOPIO.minne);
+  if (ri >= 0 && rj >= 0) lisaaKaari(ri, rj, et(ri, rj) * 1.15);
+  const parit = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!saarella.has(i) && !saarella.has(j)) parit.push([et(i, j), i, j]);
+  parit.sort((a, b) => a[0] - b[0]);
+  const kaaret = [];
+  for (const [d, i, j] of parit) {
+    if (verkko[i][j] <= 1.4 * d) continue;
+    kaaret.push([i, j]); lisaaKaari(i, j, d);
   }
-  const hinta = new Float32Array(L * K);
-  for (let r = 0; r < K; r++) for (let c = 0; c < L; c++) { const t = m.rivit[r][c]; hinta[r * L + c] = t === "#" ? 1 : t === "~" ? 6 : 40; }
+  const maasto = new Float32Array(L * K), meri = new Float32Array(L * K);
+  for (let r = 0; r < K; r++) for (let c = 0; c < L; c++) {
+    const t = m.rivit[r][c];
+    maasto[r * L + c] = t === "#" ? 1 : t === "~" ? 6 : 40;
+    meri[r * L + c] = t === "." ? 1 : 25;                           // laiva kulkee merellä, maa kallista
+  }
   const tie = new Uint8Array(L * K);
   const solu = (x, y) => [Math.min(K - 1, Math.max(0, Math.floor(y / res))), Math.min(L - 1, Math.max(0, Math.floor(x / res)))];
-  const tiet = [];
-  for (const [i, j] of kaaret) {
-    const [r0, c0] = solu(kaup[i].x, kaup[i].y), [r1, c1] = solu(kaup[j].x, kaup[j].y);
+
+  // A*-haku 2 km:n ruudukolla pisteestä toiseen; palauttaa solut
+  function haku([x0, y0], [x1, y1], hinta, tieAlennus) {
+    const [r0, c0] = solu(x0, y0), [r1, c1] = solu(x1, y1);
     const alku = r0 * L + c0, loppu = r1 * L + c1;
     const g = new Float32Array(L * K).fill(Infinity), mista = new Int32Array(L * K).fill(-1);
     const keko = [[0, alku]]; g[alku] = 0;
-    const h = (q) => 0.55 * Math.hypot((q % L) - c1, ((q / L) | 0) - r1);
+    const minimi = tieAlennus ? 0.45 : 1;
+    const h = (q) => minimi * 1.2 * Math.hypot((q % L) - c1, ((q / L) | 0) - r1);
     const lisaa = (f, q) => { keko.push([f, q]); let k = keko.length - 1; while (k) { const y = (k - 1) >> 1; if (keko[y][0] <= keko[k][0]) break; [keko[y], keko[k]] = [keko[k], keko[y]]; k = y; } };
     const ota = () => { const ylin = keko[0], v = keko.pop(); if (keko.length) { keko[0] = v; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let s = k; if (a < keko.length && keko[a][0] < keko[s][0]) s = a; if (b < keko.length && keko[b][0] < keko[s][0]) s = b; if (s === k) break; [keko[s], keko[k]] = [keko[k], keko[s]]; k = s; } } return ylin; };
     while (keko.length) {
@@ -234,16 +260,23 @@ function laskeTiet(data) {
         if (!dr && !dc) continue;
         const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= K || cc < 0 || cc >= L) continue;
         const w = rr * L + cc, pit = dr && dc ? 1.414 : 1;
-        const v = g[q] + pit * (tie[w] ? 0.45 : hinta[w]);
+        const v = g[q] + pit * (tieAlennus && tie[w] ? 0.45 : hinta[w]);
         if (v < g[w]) { g[w] = v; mista[w] = q; lisaa(v + h(w), w); }
       }
     }
     const polku = [];
     for (let q = loppu; q >= 0; q = mista[q]) { polku.push(q); if (q === alku) break; }
-    polku.reverse();
-    let pisteet = polku.map((q) => [((q % L) + 0.5) * res, (((q / L) | 0) + 0.5) * res]);
-    pisteet[0] = [kaup[i].x, kaup[i].y]; pisteet[pisteet.length - 1] = [kaup[j].x, kaup[j].y];
-    for (const q of polku) tie[q] = 1;
+    return polku.reverse();
+  }
+  function reitti(pisteetLapi, hinta, tieAlennus, merkitse) {
+    let solut = [];
+    for (let a = 0; a < pisteetLapi.length - 1; a++) {
+      const osa = haku(pisteetLapi[a], pisteetLapi[a + 1], hinta, tieAlennus);
+      solut = solut.concat(a ? osa.slice(1) : osa);
+    }
+    if (merkitse) for (const q of solut) tie[q] = 1;
+    let pisteet = solut.map((q) => [((q % L) + 0.5) * res, (((q / L) | 0) + 0.5) * res]);
+    pisteet[0] = pisteetLapi[0]; pisteet[pisteet.length - 1] = pisteetLapi[pisteetLapi.length - 1];
     for (let kerta = 0; kerta < 3; kerta++) {                    // Chaikin-pehmennys
       const u = [pisteet[0]];
       for (let a = 0; a < pisteet.length - 1; a++) {
@@ -253,12 +286,23 @@ function laskeTiet(data) {
       u.push(pisteet[pisteet.length - 1]); pisteet = u;
     }
     const lautta = pisteet.map(([x, y]) => { const [r, c] = solu(x, y); return m.rivit[r][c] === "."; });
-    tiet.push({ pisteet, lautta });
+    return { pisteet, lautta };
+  }
+  const xy = (i) => [kaup[i].x, kaup[i].y];
+  const tiet = [];
+  for (const [i, j] of kaaret) tiet.push({ tyyppi: "tie", ...reitti([xy(i), xy(j)], maasto, true, true) });
+  if (ri >= 0 && rj >= 0) tiet.push({ tyyppi: "rata", ...reitti([xy(ri), ...RATA_JOENSUU_KUOPIO.kautta, xy(rj)], maasto, false, false) });
+  for (const l of LAIVAREITIT) {
+    const i = indeksi(l.mista), j = indeksi(l.minne);
+    if (i < 0 || j < 0) continue;
+    const r = reitti([...l.kautta, xy(j)], meri, false, false);    // satamasta suoraan ensimmäiseen reittipisteeseen
+    tiet.push({ tyyppi: "laiva", pisteet: [xy(i), ...r.pisteet], lautta: [true, ...r.lautta] });
   }
   return tiet;
 }
 
-// Tiet laudalle: vaalea hiekkatie musteääriviivalla, merellä katkoviiva (lautta)
+// Tiet laudalle: vaalea hiekkatie musteääriviivalla, rata mustavalkoisena ratakiskona,
+// laivareitti katkoviivana merellä pienen laivan kera.
 function piirraTiet(c, tiet) {
   c.save(); c.lineCap = "round"; c.lineJoin = "round";
   const osat = (tie, lautta) => {                               // yhtenäiset maa- tai lauttaosuudet
@@ -271,12 +315,41 @@ function piirraTiet(c, tiet) {
     return tulos;
   };
   const viiva = (pts) => { c.beginPath(); pts.forEach(([x, y], a) => (a ? c.lineTo(x * KM, y * KM) : c.moveTo(x * KM, y * KM))); c.stroke(); };
+  const maatiet = tiet.filter((t) => t.tyyppi === "tie");
   for (const [vari, lev] of [["rgba(30,22,14,.35)", 9], ["#2a2118", 5.5], ["#dcc58e", 3]]) {
     c.strokeStyle = vari; c.lineWidth = lev;
-    for (const tie of tiet) for (const o of osat(tie, false)) viiva(o);
+    for (const tie of maatiet) for (const o of osat(tie, false)) viiva(o);
   }
   c.strokeStyle = "rgba(242,232,206,.8)"; c.lineWidth = 2; c.setLineDash([6, 6]);
-  for (const tie of tiet) for (const o of osat(tie, true)) viiva(o);
+  for (const tie of maatiet) for (const o of osat(tie, true)) viiva(o);
+  c.setLineDash([]);
+  for (const rata of tiet.filter((t) => t.tyyppi === "rata")) {
+    c.lineCap = "butt";
+    c.strokeStyle = "rgba(30,22,14,.35)"; c.lineWidth = 10; viiva(rata.pisteet);
+    c.strokeStyle = "#1e1710"; c.lineWidth = 6.5; viiva(rata.pisteet);
+    c.strokeStyle = "#f2e8ce"; c.lineWidth = 3.5; viiva(rata.pisteet);
+    c.strokeStyle = "#1e1710"; c.setLineDash([9, 9]); viiva(rata.pisteet); c.setLineDash([]);
+    c.lineCap = "round";
+  }
+  for (const reitti of tiet.filter((t) => t.tyyppi === "laiva")) {
+    c.strokeStyle = "rgba(20,50,60,.45)"; c.lineWidth = 7; c.setLineDash([12, 8]); viiva(reitti.pisteet);
+    c.strokeStyle = "#f2e8ce"; c.lineWidth = 3.6; viiva(reitti.pisteet); c.setLineDash([]);
+    const pts = reitti.pisteet, keski = Math.floor(pts.length / 2), [x0, y0] = pts[keski - 2], [x1, y1] = pts[keski + 2];
+    laiva(c, pts[keski][0] * KM, pts[keski][1] * KM - 9, x1 < x0 ? -1 : 1);
+  }
+  c.restore();
+}
+
+// Pieni höyrylaiva laivareitin päälle (suunta 1 = oikealle, -1 = vasemmalle)
+function laiva(c, x, y, suunta) {
+  c.save(); c.translate(x, y); c.scale(suunta, 1);
+  c.strokeStyle = "#2a2118"; c.lineWidth = 1.6; c.lineJoin = "round";
+  c.fillStyle = "rgba(20,40,50,.3)"; c.beginPath(); c.ellipse(1, 9, 15, 3, 0, 0, 7); c.fill();
+  c.fillStyle = "#a8452f"; c.beginPath(); c.moveTo(-15, 1); c.lineTo(16, 1); c.lineTo(11, 8); c.lineTo(-12, 8); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = "#f2e8ce"; c.beginPath(); c.rect(-8, -5, 14, 6); c.fill(); c.stroke();
+  c.fillStyle = "#2a2118"; c.beginPath(); c.rect(1, -12, 4, 7); c.fill();
+  c.fillStyle = "rgba(242,232,206,.75)"; c.beginPath(); c.arc(6, -16, 3, 0, 7); c.arc(10, -19, 2.4, 0, 7); c.fill();
+  c.fillStyle = "#2a2118"; for (const wx of [-5, -1, 3]) c.fillRect(wx, -3, 2, 2);
   c.restore();
 }
 

@@ -297,21 +297,8 @@ const KIVILAJIN_MALMI = {
   "Kaledonidien kivilajit": "cuzn",
   "Jotuninen savi- ja hiekkakivi": "kivi",
 };
-const MALMIPOTENTIAALI = Object.fromEntries(Object.entries(KIVILAJIN_MALMI).map(([k, m]) => [k, { [m]: 3 }]));
-const TASOT = [[1.5, 3, "runsaasti"], [0.6, 2, "kohtalaisesti"], [0.15, 1, "vähän"]];
-// Ruudun malmipotentiaali kivilajiosuuksilla painotettuna: [[malmi, pisteet 0–3, taso, sana]]
-function malmipotentiaali(osat) {
-  const summa = {};
-  for (const [t, p] of osat) for (const [m, w] of Object.entries(MALMIPOTENTIAALI[t.nimi] || {})) summa[m] = (summa[m] || 0) + (p / 100) * w;
-  return MALMIT.map((m) => { const v = summa[m.id] || 0, t = TASOT.find(([raja]) => v >= raja); return t ? [m, v, t[1], t[2]] : null; })
-    .filter(Boolean).sort((a, b) => b[1] - a[1]);
-}
-function malmiHtml(osat) {
-  const lista = malmipotentiaali(osat);
-  if (!lista.length) return "";
-  return `<div class="malmitieto"><div class="malmiotsikko">⛏ Mitä täältä voi löytää</div>` + lista.map(([m, , taso, sana]) =>
-    `<div class="malmirivi">${symboli(m.id)}<span>${m.nimi}</span><span class="pisteet">${"●".repeat(taso)}<em>${"●".repeat(3 - taso)}</em></span><b>${sana}</b></div>`).join("") + `</div>`;
-}
+// Ruudun kivilajirivillä näytetään sen malmi: kivilajin osuus = todennäköisyys löytää kyseistä malmia
+const malmiKivelle = (nimi) => MALMIT.find((m) => m.id === KIVILAJIN_MALMI[nimi]);
 
 function naytaRuutu(ruutu, e, kiinnita = false) {
   const kor = $("korostus"), tieto = $("ruututieto");
@@ -328,10 +315,12 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
       return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "";
   if (!onAvoin(ruutu.r, ruutu.k)) {
     tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>`
+      + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="metsatieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
       + `<div class="metsatieto">🌲 Metsää. Kallioperä on tuntematon.<br><i>Valitse ruutu ja kartoita sen kallioperä.</i></div>` + puistoHtml;
-  } else tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
-    `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
-    + malmiHtml(osat)
+  } else tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}<span class="otsikkovihje">osuus = todennäköisyys löytää malmia</span></div>` + osat.map(([t, p]) =>
+    { const m = malmiKivelle(t.nimi);
+      return `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b>`
+        + (m ? `<span class="kivimalmi" title="${p} %:n todennäköisyys: ${m.nimi}">${symboli(m.id)}<span>${m.nimi}</span></span>` : "<span></span>") + `</div>`; }).join("")
     + puistoHtml
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
@@ -523,23 +512,22 @@ for (const [id, auki] of Object.entries(JSON.parse(localStorage.getItem("paneeli
 
 
 // --- Metsä, ruudun valinta ja toimintopalkki ---
-// Kaupunkiruudut ja kartoitetut ruudut näkyvät, muu Suomi on metsää (metsa.js).
+// Vain kartoitetut ruudut näkyvät, muu Suomi (kaupunkiruudut mukaan lukien) on metsää (metsa.js).
 let kartoitetut = new Map(), valittuRuutu = null, metsaAjastin = 0;
 const metsakangas = $("metsakerros");
 metsakangas.style.left = metsakangas.style.top = REUNA + "px";
 function avoimetRuudut() {
-  const s = new Set(kartoitetut.keys());
-  for (const kp of lauta?.kaupungit || []) if (kp.r !== undefined) s.add(`${kp.r},${kp.k}`);
-  return s;
+  return new Set(kartoitetut.keys());
 }
+let ilmanMetsaa = localStorage.getItem("ilmanMetsaa") === "1";   // tarkastelutila (vain omassa selaimessa)
 function onAvoin(r, k) {
-  return kartoitetut.has(`${r},${k}`) || (lauta?.kaupungit || []).some((kp) => kp.r === r && kp.k === k);
+  return ilmanMetsaa || kartoitetut.has(`${r},${k}`);
 }
 function paivitaMetsa() {
   if (!karttaData || !vesikerros) return;
   cancelAnimationFrame(metsaAjastin);                              // useampi muutos kerralla -> yksi piirto
   metsaAjastin = requestAnimationFrame(() => {
-    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut());
+    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa);
     paivitaPalkki();
     if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, true);
   });
@@ -561,14 +549,21 @@ function paivitaPalkki() {
   if (!r) { $("tpruutu").textContent = "Valitse ruutu kartalta"; $("tptila").textContent = ""; nappi.disabled = true; return; }
   const avain = `${r.r},${r.k}`, kaupunki = lauta.kaupungit.find((kp) => kp.r === r.r && kp.k === r.k);
   $("tpruutu").textContent = `Ruutu ${ruudunNimi(r.r, r.k)}`;
-  $("tptila").textContent = kaupunki ? `· ${kaupunki.nimi}` : kartoitetut.has(avain) ? "· kartoitettu" : "· metsää";
+  $("tptila").textContent = (kaupunki ? `· ${kaupunki.nimi} ` : "") + (kartoitetut.has(avain) ? "· kartoitettu" : "· metsää");
   nappi.disabled = onAvoin(r.r, r.k) || ws?.readyState !== 1;
-  nappi.title = kartoitetut.has(avain) ? "Ruutu on jo kartoitettu" : kaupunki ? "Kaupungin kallioperä on jo tiedossa"
-    : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
+ nappi.title = kartoitetut.has(avain) ? "Ruutu on jo kartoitettu" : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
 }
 $("kartoitanappi").addEventListener("click", () => {
   const r = valittuRuutu;
   if (!r || onAvoin(r.r, r.k) || ws?.readyState !== 1) return;
   ws.send(JSON.stringify({ tyyppi: "kartoita", r: r.r, k: r.k }));
   $("kartoitanappi").disabled = true;
+});
+
+// Tarkastelutila: kartta ilman metsää, jotta kallioperän arvontaa voi katsoa kokonaan
+$("ilmanmetsaa").checked = ilmanMetsaa;
+$("ilmanmetsaa").addEventListener("change", (e) => {
+  ilmanMetsaa = e.target.checked;
+  localStorage.setItem("ilmanMetsaa", ilmanMetsaa ? "1" : "0");
+  paivitaMetsa();
 });
