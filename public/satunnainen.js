@@ -14,20 +14,20 @@
 const KIVI = { KALEDONIDIT: 0, JOTUNINEN: 1, RAPAKIVI: 2, DIABAASI: 3, GRANIITTI: 4, GRANODIORIITTI: 5, GABRO: 6,
   SERPENTINIITTI: 7, METABASALTTI: 8, KIILLELIUSKE: 9, KVARTSIITTI: 10, KERROSINTRUUSIO: 11, KARBONATIITTI: 12, POHJAGNEISSI: 13 };
 
-// Malmikivien esiintymät maalausjärjestyksessä (myöhempi peittää aiemman).
-// maara: esiintymien lukumäärä, L: puolipituus km (arvonta painottuu pieniin), suhde: leveys/pituus,
-// prov: todennäköisyys, että esiintymä syntyy malmiprovinssiin eikä satunnaiseen paikkaan.
-const ESIINTYMAT = [
-  { i: KIVI.KIILLELIUSKE, muoto: "vyo", maara: [14, 20], L: [24, 130], suhde: [0.16, 0.32], prov: 0.35 },
-  { i: KIVI.GRANIITTI, muoto: "pluto", maara: [12, 18], L: [13, 56], suhde: [0.6, 1], prov: 0.25 },
-  { i: KIVI.KVARTSIITTI, muoto: "linssi", maara: [5, 8], L: [16, 60], suhde: [0.22, 0.45], prov: 0.5 },
-  { i: KIVI.METABASALTTI, muoto: "vyo", maara: [7, 11], L: [16, 85], suhde: [0.14, 0.3], prov: 0.85 },
-  { i: KIVI.DIABAASI, muoto: "juoni", maara: [5, 9], L: [30, 120], suhde: [0, 0], prov: 0.4 },
-  { i: KIVI.DIABAASI, muoto: "pluto", maara: [3, 6], L: [9, 30], suhde: [0.5, 0.9], prov: 0.5 },
-  { i: KIVI.GABRO, muoto: "pluto", maara: [5, 8], L: [8, 28], suhde: [0.5, 1], prov: 0.75 },
-  { i: KIVI.KERROSINTRUUSIO, muoto: "linssi", maara: [1, 3], L: [12, 30], suhde: [0.25, 0.5], prov: 0.8 },
-  { i: KIVI.SERPENTINIITTI, muoto: "linssi", maara: [2, 4], L: [5, 11], suhde: [0.3, 0.6], prov: 0.9 },
-  { i: KIVI.KARBONATIITTI, muoto: "pluto", maara: [1, 2], L: [3.5, 6.5], suhde: [0.7, 1], prov: 0.3 },
+// Kivilajit, jotka arvotaan pienipiirteisenä mosaiikkina (kuten oikeassa kartassa):
+// jokaiselle oma venytetty kohinakenttä, jonka korkeimmat kohdat (osuus-kvantiili) saavat kivilajin.
+// mitta: vaihtelun mittakaava km, venytys: kuinka paljon pidempiä kuin leveitä vyöhykkeet ovat,
+// prov: kuinka voimakkaasti kivilaji kasautuu malmiprovinsseihin (harvinaiset lähes vain niihin),
+// alue: laajojen vyöhykkeiden voimakkuus (tiheät ja tyhjät seudut). Järjestys = maalausjärjestys.
+const MOSAIIKKI = [
+  { i: KIVI.KIILLELIUSKE, osuus: 0.18, mitta: 16, venytys: 3.2, prov: 0.2, alue: 0.22 },
+  { i: KIVI.GRANIITTI, osuus: 0.09, mitta: 8, venytys: 1.8, prov: 0.1, alue: 0.2 },
+  { i: KIVI.METABASALTTI, osuus: 0.024, mitta: 12, venytys: 3.5, prov: 1.1, alue: 0.1 },
+  { i: KIVI.KVARTSIITTI, osuus: 0.013, mitta: 9, venytys: 3, prov: 0.9, alue: 0.1 },
+  { i: KIVI.GABRO, osuus: 0.011, mitta: 6, venytys: 1.6, prov: 1.0, alue: 0.1 },
+  { i: KIVI.DIABAASI, osuus: 0.006, mitta: 7, venytys: 1.5, prov: 0.9, alue: 0.1 },
+  { i: KIVI.KERROSINTRUUSIO, osuus: 0.003, mitta: 6, venytys: 2.2, prov: 1.6, alue: 0 },
+  { i: KIVI.SERPENTINIITTI, osuus: 0.0007, mitta: 3, venytys: 2.5, prov: 1.6, alue: 0 },
 ];
 
 function satunnainenSiemen() { return 1 + Math.floor(Math.random() * 999999); }
@@ -49,103 +49,135 @@ function teeKohina(rnd) {
     const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
     return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
   };
-  kohina.fbm = (x, y, oktaavit = 3) => {
+  kohina.fbm = (x, y, oktaavit = 3, vahvistus = 0.5) => {
     let s = 0, amp = 1, norm = 0;
-    for (let o = 0; o < oktaavit; o++) { s += amp * kohina(x, y); norm += amp; amp *= 0.5; x = x * 2 + 17.3; y = y * 2 + 9.1; }
+    for (let o = 0; o < oktaavit; o++) { s += amp * kohina(x, y); norm += amp; amp *= vahvistus; x = x * 2 + 17.3; y = y * 2 + 9.1; }
     return s / norm;
   };
   return kohina;
 }
 
-// Arpoo kallioperän 2 km:n ruudukolle. maski: {res, rivit} ("." meri/ulkomaa, "#" maa, "~" järvi).
+// Arpoo kallioperän 1 km:n ruudukolle. maski: {res: 2, rivit} ("." meri/ulkomaa, "#" maa, "~" järvi).
 // Palauttaa {L, K, res, kivi: Uint8Array (255 = ei maata)}.
 function arvoKalliopera(siemen, maski) {
-  const res = maski.res, K = maski.rivit.length, L = maski.rivit[0].length;
+  const res = 1, jako = maski.res / res;
+  const K = maski.rivit.length * jako, L = maski.rivit[0].length * jako;
   const rnd = mulberry(siemen * 2654435761), kohina = teeKohina(rnd);
   const kivi = new Uint8Array(L * K).fill(255);
   const maat = [];
-  for (let r = 0; r < K; r++) for (let c = 0; c < L; c++) if (maski.rivit[r][c] !== ".") { maat.push(r * L + c); kivi[r * L + c] = 0; }
+  for (let r = 0; r < K; r++) for (let c = 0; c < L; c++) if (maski.rivit[(r / jako) | 0][(c / jako) | 0] !== ".") { maat.push(r * L + c); kivi[r * L + c] = 0; }
+  const N = maat.length;
   const valilta = ([a, b]) => a + rnd() * (b - a);
   const kmX = (c) => (c + 0.5) * res, kmY = (r) => (r + 0.5) * res;
 
-  // 1. Pohja: arkeeinen raja (pohjagneissi koillisessa) kiemurtelee ja siirtyy joka pelissä
+  // Rakenteellinen kehys: koko kartalla yksi vallitseva suuntaus (liuskeisuus), jota laaja
+  // kohina taivuttaa. Jokaiselle maaruudulle venytetyt koordinaatit u (pitkin) ja v (poikki).
+  const suunta = -0.55 + (rnd() - 0.5) * 0.7, cs = Math.cos(suunta), sn = Math.sin(suunta);
+  const U = new Float32Array(N), V = new Float32Array(N), X = new Float32Array(N), Y = new Float32Array(N);
+  for (let n = 0; n < N; n++) {
+    const i = maat[n], x = kmX(i % L), y = kmY((i / L) | 0);
+    const xw = x + 95 * kohina.fbm(x / 190 + 11, y / 190, 3), yw = y + 95 * kohina.fbm(x / 190, y / 190 + 23, 3);
+    X[n] = x; Y[n] = y; U[n] = xw * cs + yw * sn; V[n] = -xw * sn + yw * cs;
+  }
+  const venytetty = (k, n, mitta, venytys, okt = 4) => k.fbm(U[n] / (mitta * venytys), V[n] / mitta, okt, 0.62);
+
+  // 1. Pohja: arkeeinen raja (pohjagneissi koillisessa) kiemurtelee, sormeilee ja siirtyy joka pelissä
   const ax = 300, ay = 600, kulma = Math.atan2(380, 340) + (rnd() - 0.5) * 0.35;
   const nx = Math.sin(kulma), ny = -Math.cos(kulma), siirto = (rnd() - 0.5) * 90;
-  for (const i of maat) {
-    const x = kmX(i % L), y = kmY(Math.floor(i / L));
-    const s = (x - ax) * nx + (y - ay) * ny + siirto + 55 * kohina.fbm(x / 200, y / 200) + 14 * kohina.fbm(x / 35 + 50, y / 35);
-    kivi[i] = s > 0 ? KIVI.POHJAGNEISSI : KIVI.GRANODIORIITTI;
+  const kp0 = teeKohina(rnd);
+  for (let n = 0; n < N; n++) {
+    const x = X[n], y = Y[n];
+    const s = (x - ax) * nx + (y - ay) * ny + siirto + 55 * kohina.fbm(x / 200, y / 200) + 40 * venytetty(kp0, n, 14, 2.5);
+    kivi[maat[n]] = s > 0 ? KIVI.POHJAGNEISSI : KIVI.GRANODIORIITTI;
   }
 
-  // Maalaa yksi esiintymä: ellipsi, jota voi taivuttaa ja jonka reunaa kohina rikkoo
-  function maalaa(i, cx, cy, a, b, th, muoto, ehto) {
-    const cs = Math.cos(th), sn = Math.sin(th), taivutus = muoto === "vyo" || muoto === "juoni" ? (rnd() - 0.5) * 0.5 : 0;
-    const rosoisuus = muoto === "juoni" ? 0.15 : 0.45, mittakaava = Math.max(b * 1.4, 3), oma = rnd() * 100;
+  // Maalaa yksi kappale (rapakivi, hiekkakivi, Kaledonidit, diabaasijuonet, karbonatiitti):
+  // ellipsi, jota voi taivuttaa ja jonka reunaa fraktaalikohina rikkoo
+  function maalaa(i, cx, cy, a, b, th, muoto) {
+    const cs = Math.cos(th), sn = Math.sin(th), taivutus = muoto === "juoni" ? (rnd() - 0.5) * 0.5 : 0;
+    const rosoisuus = muoto === "juoni" ? 0.25 : 0.55, mittakaava = Math.max(b * 0.9, 2.5), oma = rnd() * 100;
     const R = a + b + 4, c0 = Math.max(0, Math.floor((cx - R) / res)), c1 = Math.min(L - 1, Math.ceil((cx + R) / res));
     const r0 = Math.max(0, Math.floor((cy - R) / res)), r1 = Math.min(K - 1, Math.ceil((cy + R) / res));
     let n = 0;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
       const j = r * L + c;
-      if (kivi[j] === 255 || (ehto && !ehto(kivi[j]))) continue;
+      if (kivi[j] === 255) continue;
       const dx = kmX(c) - cx, dy = kmY(r) - cy;
-      const u = dx * cs + dy * sn;
-      let v = -dx * sn + dy * cs - taivutus * a * Math.sin((u / a) * Math.PI);
-      const leveys = muoto === "vyo" ? b * (0.65 + 0.7 * (0.5 + 0.5 * kohina(u / a * 2.5 + oma, oma))) : b;
-      const d = (u / a) ** 2 + (v / leveys) ** 2 + rosoisuus * kohina.fbm(kmX(c) / mittakaava + oma, kmY(r) / mittakaava, 2);
+      const u = dx * cs + dy * sn, v = -dx * sn + dy * cs - taivutus * a * Math.sin((u / a) * Math.PI);
+      const d = (u / a) ** 2 + (v / b) ** 2 + rosoisuus * kohina.fbm(kmX(c) / mittakaava + oma, kmY(r) / mittakaava, 4, 0.6);
       if (d < 1) { kivi[j] = i; n++; }
     }
     return n;
   }
-  const satunnainenMaa = () => { const j = maat[Math.floor(rnd() * maat.length)]; return [kmX(j % L), kmY(Math.floor(j / L))]; };
-  const onMaata = (x, y) => { const c = Math.floor(x / res), r = Math.floor(y / res); return r >= 0 && r < K && c >= 0 && c < L && kivi[r * L + c] !== 255; };
-  const trendi = (x, y) => -0.7 + 1.6 * kohina.fbm(x / 350 + 7, y / 350 + 3, 2);   // alueellinen suuntaus
+  const satunnainenMaa = () => { const n = Math.floor(rnd() * N); return [X[n], Y[n]]; };
 
-  // 2. Rapakivi: 1–4 isoa pyöreää aluetta Etelä-Suomessa, jotuninen hiekkakivi 0–2 pientä altaana
+  // 2. Malmiprovinssit: 4–6 aluetta, joihin malmikivet kasautuvat. Jokaisella kivilajilla on
+  // omat suosikkiprovinssinsa (osa provinsseista ei anna sitä lainkaan).
+  const provinssit = [];
+  for (let n = 4 + Math.floor(rnd() * 3); n > 0; n--) { const [x, y] = satunnainenMaa(); provinssit.push({ x, y, s: valilta([40, 85]) }); }
+  const provinssikentta = () => {
+    let w = provinssit.map(() => (rnd() < 0.55 ? 0.4 + 0.6 * rnd() : 0));
+    if (!w.some((p) => p > 0)) w[Math.floor(rnd() * w.length)] = 1;
+    const kentta = new Float32Array(N);
+    for (let n = 0; n < N; n++) {
+      let m = 0;
+      for (let k = 0; k < provinssit.length; k++) {
+        if (!w[k]) continue;
+        const p = provinssit[k], d2 = (X[n] - p.x) ** 2 + (Y[n] - p.y) ** 2;
+        if (d2 < 9 * p.s * p.s) m = Math.max(m, w[k] * Math.exp(-d2 / (2 * p.s * p.s)));
+      }
+      kentta[n] = m;
+    }
+    return { kentta, w };
+  };
+
+  // 3. Mosaiikki: jokaisen kivilajin kentän korkeimmat kohdat (osuus maasta) saavat kivilajin
+  const F = new Float32Array(N);
+  const mosaiikki = (e) => {
+    const k = teeKohina(rnd), ka = teeKohina(rnd), { kentta } = provinssikentta();
+    for (let n = 0; n < N; n++)
+      F[n] = venytetty(k, n, e.mitta, e.venytys) + e.alue * ka.fbm(X[n] / 160, Y[n] / 160, 2) + e.prov * kentta[n];
+    const raja = Float32Array.from(F).sort()[Math.floor(N * (1 - e.osuus))];
+    for (let n = 0; n < N; n++) if (F[n] > raja) kivi[maat[n]] = e.i;
+  };
+  mosaiikki(MOSAIIKKI[0]);   // kiilleliuske
+  mosaiikki(MOSAIIKKI[1]);   // graniitti
+
+  // Rapakivi: 1–4 isoa yhtenäistä batoliittia Etelä-Suomessa, jotuninen hiekkakivi 1–2 altaana
   for (let n = 1 + Math.floor(rnd() * 4); n > 0; n--) {
     let x, y, yrita = 0;
     do { [x, y] = satunnainenMaa(); } while (y < 820 && ++yrita < 200);
     const a = valilta([14, 42]);
     maalaa(KIVI.RAPAKIVI, x, y, a, a * valilta([0.7, 1]), rnd() * Math.PI, "pluto");
+    // pienet satelliittimassiivit reunoilla
+    for (let m = Math.floor(rnd() * 4); m > 0; m--) {
+      const gk = rnd() * Math.PI * 2, et = a * valilta([1.1, 1.8]), b = a * valilta([0.12, 0.3]);
+      maalaa(KIVI.RAPAKIVI, x + Math.cos(gk) * et, y + Math.sin(gk) * et, b, b * valilta([0.6, 1]), rnd() * Math.PI, "pluto");
+    }
   }
   for (let n = 1 + Math.floor(rnd() * 2); n > 0; n--) {
     let x, y, yrita = 0;
     do { [x, y] = satunnainenMaa(); } while (y < 500 && ++yrita < 200);
     const a = valilta([12, 30]);
-    maalaa(KIVI.JOTUNINEN, x, y, a, a * valilta([0.3, 0.5]), trendi(x, y), "linssi");
+    maalaa(KIVI.JOTUNINEN, x, y, a, a * valilta([0.3, 0.5]), suunta + (rnd() - 0.5) * 0.6, "linssi");
   }
   // Kaledonidit: vuoristo on vain käsivarren kärjessä, mutta joka toisessa pelissä
-  if (rnd() < 0.5) {
-    const a = valilta([25, 50]);
-    maalaa(KIVI.KALEDONIDIT, 200, 128, a, a * 0.55, Math.atan2(80, 108), "linssi");
-  }
+  if (rnd() < 0.5) { const a = valilta([25, 50]); maalaa(KIVI.KALEDONIDIT, 200, 128, a, a * 0.55, Math.atan2(80, 108), "linssi"); }
 
-  // 3. Malmiprovinssit: 4–6 aluetta, joihin malmikivet kasautuvat
-  const provinssit = [];
-  for (let n = 4 + Math.floor(rnd() * 3); n > 0; n--) provinssit.push(satunnainenMaa());
-  const SIGMA = 45;
-  for (const e of ESIINTYMAT) {
-    // malmin omat suosikkiprovinssit (osa provinsseista ei anna tätä malmia lainkaan)
-    let paino = provinssit.map(() => (rnd() < 0.55 ? rnd() : 0));
-    if (!paino.some((p) => p > 0)) paino[Math.floor(rnd() * paino.length)] = 1;
-    const summa = paino.reduce((s, p) => s + p, 0);
-    const maara = Math.round(valilta(e.maara));
-    for (let n = 0, yrita = 0; n < maara && yrita < maara * 20; yrita++) {
-      let x, y;
-      if (rnd() < e.prov) {
-        let t = rnd() * summa, k = 0;
-        while (t > paino[k]) t -= paino[k++];
-        const [px, py] = provinssit[Math.min(k, provinssit.length - 1)];
-        const gr = Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * SIGMA, gk = rnd() * Math.PI * 2;
-        x = px + Math.cos(gk) * gr; y = py + Math.sin(gk) * gr;
-        if (!onMaata(x, y)) continue;
-      } else [x, y] = satunnainenMaa();
-      const a = e.L[0] * (e.L[1] / e.L[0]) ** (rnd() ** 1.8);   // painottuu pieniin
-      const b = e.muoto === "juoni" ? 1.7 : a * valilta(e.suhde);
-      const th = trendi(x, y) + (rnd() - 0.5) * (e.muoto === "pluto" ? Math.PI : 0.7);
-      if (maalaa(e.i, x, y, a, b, th, e.muoto) >= (e.muoto === "juoni" ? 4 : 1)) n++;
-    }
+  // Malmikivet mosaiikkina provinssien ympärille
+  for (const e of MOSAIIKKI.slice(2)) mosaiikki(e);
+  // Diabaasijuonet: pitkiä kapeita juonia, usein parvina
+  for (let n = 3 + Math.floor(rnd() * 4); n > 0; n--) {
+    const [x, y] = satunnainenMaa(), th = rnd() * Math.PI;
+    for (let m = 1 + Math.floor(rnd() * 3); m > 0; m--)
+      maalaa(KIVI.DIABAASI, x + (rnd() - 0.5) * 30, y + (rnd() - 0.5) * 30, valilta([20, 80]), valilta([0.7, 1.4]), th + (rnd() - 0.5) * 0.2, "juoni");
   }
-  return { L, K, res, kivi };
+  // Karbonatiitti: 1–2 pientä pyöreää kompleksia
+  for (let n = 1 + Math.floor(rnd() * 2); n > 0; n--) {
+    const [x, y] = satunnainenMaa(), a = valilta([2.5, 5]);
+    maalaa(KIVI.KARBONATIITTI, x, y, a, a * valilta([0.6, 1]), rnd() * Math.PI, "pluto");
+  }
+  return { L, K, res, kivi, suunta };
 }
 
 // Ruutujen koostumus samoilla säännöillä kuin tee_pohjakartta.py: korkeintaan 3 kivilajia,
@@ -208,24 +240,23 @@ function piirraKalliopera(kp, yksikot, vesikerros, KMPX, siemen) {
       if (tay[j] === 255) { tay[j] = tay[i]; jono.push(j); }
     }
   }
-  // Luokka pikselille: neljän lähimmän ruudun painotettu enemmistö (bilineaarinen) pyöristää
+  // Luokka pikselille: 3x3 lähimmän ruudun painotettu enemmistö (neliöllinen B-splini) pyöristää
   // ruudukon portaat, ja hakupisteen vääristäminen kohinalla tekee reunoista orgaanisia.
   const luokka = new Uint8Array(W * H), ck = kp.res * P2;
   const solu = (r, c) => tay[Math.min(kp.K - 1, Math.max(0, r)) * kp.L + Math.min(kp.L - 1, Math.max(0, c))];
+  const paino = new Float32Array(16), wx3 = new Float32Array(3), wy3 = new Float32Array(3);
+  const bs = (t) => { t = Math.abs(t); return t < 0.5 ? 0.75 - t * t : t < 1.5 ? 0.5 * (1.5 - t) ** 2 : 0; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const kx = x / P2, ky = y / P2;
-    const wx = 1.3 * kohina.fbm(kx / 6, ky / 6, 2), wy = 1.3 * kohina.fbm(kx / 6 + 31.7, ky / 6 + 17.2, 2);
-    const gx = (x + wx * P2) / ck - 0.5, gy = (y + wy * P2) / ck - 0.5;
-    const c0 = Math.floor(gx), r0 = Math.floor(gy), fx = gx - c0, fy = gy - r0;
-    const a = solu(r0, c0), b = solu(r0, c0 + 1), c = solu(r0 + 1, c0), d = solu(r0 + 1, c0 + 1);
-    const wa = (1 - fx) * (1 - fy), wb = fx * (1 - fy), wc = (1 - fx) * fy, wd = fx * fy;
-    const pa = wa + (b === a ? wb : 0) + (c === a ? wc : 0) + (d === a ? wd : 0);
-    const pb = wb + (c === b ? wc : 0) + (d === b ? wd : 0);
-    const pc = wc + (d === c ? wd : 0);
-    let paras = a, pp = pa;
-    if (pb > pp) { pp = pb; paras = b; }
-    if (pc > pp) { pp = pc; paras = c; }
-    if (wd > pp) paras = d;
+    const gx = (x / ck) + 0.55 * kohina.fbm(kx / 3, ky / 3, 2), gy = (y / ck) + 0.55 * kohina.fbm(kx / 3 + 31.7, ky / 3 + 17.2, 2);
+    const c0 = Math.floor(gx), r0 = Math.floor(gy), fx = gx - c0 - 0.5, fy = gy - r0 - 0.5;
+    for (let d = -1; d <= 1; d++) { wx3[d + 1] = bs(fx - d); wy3[d + 1] = bs(fy - d); }
+    let paras = 0, pp = -1;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) paino[solu(r0 + dr, c0 + dc)] = 0;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const k = solu(r0 + dr, c0 + dc), p = (paino[k] += wx3[dc + 1] * wy3[dr + 1]);
+      if (p > pp) { pp = p; paras = k; }
+    }
     luokka[y * W + x] = paras;
   }
   const raja = new Uint8Array(W * H);
@@ -241,7 +272,7 @@ function piirraKalliopera(kp, yksikot, vesikerros, KMPX, siemen) {
       for (let y = -sade; y < H; y++) { if (y + sade < H) s += t[(y + sade) * W + x]; if (y - sade - 1 >= 0) s -= t[(y - sade - 1) * W + x]; if (y >= 0) u[y * W + x] = s; } }
     return u;
   };
-  const lahi = sumea(raja, 1), keski = sumea(raja, 4);
+  const lahi = sumea(raja, 1), keski = sumea(raja, 2);
   const varit = yksikot.map((y) => [1, 3, 5].map((k) => parseInt(y.vari.slice(k, k + 2), 16)));
   const MUSTE = [42, 31, 22];
   const fill = document.createElement("canvas"); fill.width = W; fill.height = H;
@@ -251,7 +282,7 @@ function piirraKalliopera(kp, yksikot, vesikerros, KMPX, siemen) {
     let k = 1 + 0.035 * kohina.fbm(x / 24, y / 24, 2) + 0.02 * (rnd() * 2 - 1), lisa = 0;
     if (raja[i]) { k *= 0.42; }
     else if (lahi[i]) k *= 0.88;                   // varjo rajan vieressä
-    else if (keski[i]) { k *= 1.07; lisa = 6; }     // valoreunus alueen sisäpuolella
+    else if (keski[i]) { k *= 1.03; lisa = 2; }     // valoreunus alueen sisäpuolella
     for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = raja[i] ? v[ch] * k + MUSTE[ch] * 0.58 : v[ch] * k + lisa;
     d[i * 4 + 3] = 255;
   }
@@ -297,8 +328,10 @@ function piirraKalliopera(kp, yksikot, vesikerros, KMPX, siemen) {
         for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(px + (rnd() - 0.5) * 8, py + (rnd() - 0.5) * 8, 1.25, 0, 7); c.fill(); } break;
       case "hiekka": c.fillStyle = vaalea;
         for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(px + (rnd() - 0.5) * 8, py + (rnd() - 0.5) * 6, 0.9, 0, 7); c.fill(); } break;
-      case "pohjagneissi": { const w = 3.5 + rnd() * 2; c.strokeStyle = tumma;
-        c.beginPath(); c.moveTo(px - w, py - 1); c.lineTo(px + w, py - 2); c.stroke(); break; }
+      case "pohjagneissi": {      // liuskeisuusjuovat vallitsevan suuntauksen mukaan
+        const w = 5 + rnd() * 3, a = (kp.suunta || 0) + (rnd() - 0.5) * 0.5, dx = Math.cos(a) * w, dy = Math.sin(a) * w; c.strokeStyle = tumma;
+        for (const o of [-3, 3]) { c.beginPath(); c.moveTo(px - dx - Math.sin(a) * o, py - dy + Math.cos(a) * o); c.quadraticCurveTo(px + Math.sin(a) * 2, py - Math.cos(a) * 2, px + dx - Math.sin(a) * o, py + dy + Math.cos(a) * o); c.stroke(); }
+        break; }
     }
   }
   c.drawImage(vesikerros, 0, 0, ulos.width, ulos.height);
