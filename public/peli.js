@@ -1,6 +1,7 @@
 // Geologipeli – selainasiakas
 const $ = (id) => document.getElementById(id);
 let ws, minunId, pelaajat = new Map();
+let peli = { nappulat: [], tontit: {}, vuorossa: null, liikkunut: false }, omaId = null, omaRaha = 0;
 let nakyma = { x: 0, y: 0, z: 1 }; // kartan siirto ja zoom
 
 const HAHMOT = [
@@ -75,9 +76,9 @@ function kasitteleViesti(v) {
       kartoitetut = new Map((v.kartoitetut || []).map((q) => [`${q.r},${q.k}`, q]));
       asetaKalliopera(v.kalliopera?.siemen ?? 0);
       paivitaMetsa();
-      if (v.varat) asetaVarat(v.varat);
+      if (v.varat) { asetaVarat(v.varat); omaRaha = v.varat.raha; }
       break;
-    case "varat": asetaVarat(v.varat); break;
+    case "varat": asetaVarat(v.varat); omaRaha = v.varat.raha; paivitaPalkki(); break;
     case "kalliopera":
       kartoitetut = new Map();                                     // uusi kallioperä = uusi metsä
       asetaKalliopera(v.siemen);
@@ -96,6 +97,12 @@ function kasitteleViesti(v) {
       break;
     }
     case "chat": chatRivi(v, v.teksti); break;
+    case "pelitila":
+      peli = v.peli;
+      if ("omaId" in v) omaId = v.omaId;
+      if (v.teksti && lauta) chatRivi(null, v.teksti);
+      paivitaPelilauta();
+      break;
     case "kartoitettu": {
       kartoitetut.set(`${v.r},${v.k}`, v);
       paivitaMetsa();
@@ -249,6 +256,7 @@ function lopetaOsoitin(e) {
   if (napautus) {
     const ruutu = ruutuKohdassa(e);
     if (ruutu && e.pointerType === "mouse") ruutu.hiiri = true;  // hiirellä saman ruudun klikkaus poistaa valinnan
+    if (ruutu && voiSiirtya(ruutu.r, ruutu.k)) ws.send(JSON.stringify({ tyyppi: "siirry", r: ruutu.r, k: ruutu.k }));
     valitseRuutu(ruutu);
     // hiiri: tiedot klikkauskohdan viereen, kosketus: tietokortti alareunaan; pysyy kunnes klikataan muualle
     naytaRuutu(valittuRuutu, { clientX: e.clientX, clientY: e.clientY }, e.pointerType === "mouse" ? "hiiri" : true);
@@ -552,7 +560,7 @@ function paivitaMetsa() {
   cancelAnimationFrame(metsaAjastin);                              // useampi muutos kerralla -> yksi piirto
   metsaAjastin = requestAnimationFrame(() => {
     piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa);
-    paivitaLoydot(); paivitaPalkki();
+    paivitaLoydot(); paivitaPelilauta();
     if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, null);
   });
 }
@@ -567,30 +575,108 @@ function valitseRuutu(ruutu) {
   }
   paivitaPalkki();
 }
+// Toimintopalkki: ennen nappulan asettamista valittu ruutu (Aseta geologi tähän),
+// sen jälkeen aina oman nappulan ruutu. Toiminnot vain omalla vuorolla.
 function paivitaPalkki() {
-  const r = valittuRuutu, nappi = $("kartoitanappi");
+  const oma = omaNappula(), vuorossa = peli.nappulat.find((n) => n.id === peli.vuorossa);
+  const omaVuoro = !!oma && peli.vuorossa === oma.id, yhteys = ws?.readyState === 1;
+  if (oma) $("toimintopalkki").style.setProperty("--oma-vari", oma.vari);
+  $("asetus").hidden = !!oma; $("toiminnot").hidden = !oma;
+  $("lopetanappi").hidden = !omaVuoro;
+  const vt = $("tpvuoro");
+  if (!oma) vt.innerHTML = `<span>🎯 <b>Aseta geologisi laudalle:</b> valitse mikä tahansa ruutu</span>`;
+  else if (omaVuoro) vt.innerHTML = `<span class="pallo" style="background:${oma.vari}"></span><span><b>Sinun vuorosi:</b> ${peli.liikkunut ? "tee toiminto ruudussasi" : "liiku 1 ruutu tai tee toiminto"}</span>`;
+  else vt.innerHTML = vuorossa ? `<span class="pallo" style="background:${vuorossa.vari}"></span><span>Vuorossa: <b></b></span>` : "";
+  if (!oma || omaVuoro || !vuorossa) {} else vt.querySelector("b").textContent = vuorossa.nimi;
+  const r = oma ? { r: oma.r, k: oma.k } : valittuRuutu, nappi = $("kartoitanappi");
   $("toimintopalkki").classList.toggle("valittu", !!r);
-  if (!r) { $("tpruutu").textContent = "Valitse ruutu kartalta"; $("tptila").textContent = ""; nappi.disabled = true; return; }
+  $("asetanappi").disabled = !valittuRuutu || !yhteys;
+  if (!r) { $("tpruutu").textContent = "Valitse ruutu kartalta"; $("tptila").textContent = ""; return; }
   const avain = `${r.r},${r.k}`, kaupunki = lauta.kaupungit.find((kp) => kp.r === r.r && kp.k === r.k);
   $("tpruutu").textContent = `Ruutu ${ruudunNimi(r.r, r.k)}`;
-  $("tptila").textContent = (kaupunki ? `· ${kaupunki.nimi} ` : "") + (kartoitetut.has(avain) ? "· kartoitettu" : "· metsää");
-  const q = kartoitetut.get(avain), yhteys = ws?.readyState === 1;
-  nappi.disabled = !!q || !yhteys;
-  nappi.title = q ? "Ruutu on jo kartoitettu" : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
-  $("etsintanappi").disabled = !q || !!q.malmi || !yhteys;
-  $("etsintanappi").title = !q ? "Kartoita kallioperä ensin" : q.malmi ? "Malminetsintä on jo tehty"
+  const omistaja = peli.nappulat.find((n) => n.id === peli.tontit[avain]);
+  $("tptila").textContent = (kaupunki ? `· ${kaupunki.nimi} ` : "") + (kartoitetut.has(avain) ? "· kartoitettu" : "· metsää")
+    + (omistaja ? ` · tontti: ${omistaja.id === oma?.id ? "sinun" : omistaja.nimi}` : "");
+  if (!oma) return;
+  const q = kartoitetut.get(avain), voi = omaVuoro && yhteys, eiVuoro = "Odota vuoroasi";
+  nappi.disabled = !!q || !voi;
+  nappi.title = !omaVuoro ? eiVuoro : q ? "Ruutu on jo kartoitettu" : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
+  $("etsintanappi").disabled = !q || !!q.malmi || !voi;
+  $("etsintanappi").title = !omaVuoro ? eiVuoro : !q ? "Kartoita kallioperä ensin" : q.malmi ? "Malminetsintä on jo tehty"
     : "Suorita malminetsintä: selviää, mitä malmia ruudusta saa varmasti kaivoksella";
-  $("kairausnappi").disabled = !q?.malmi || !!q.kairaus || !yhteys;
-  $("kairausnappi").title = !q?.malmi ? "Suorita malminetsintä ensin" : q.kairaus ? "Ruutu on jo koekairattu"
+  $("kairausnappi").disabled = !q?.malmi || !!q.kairaus || !voi;
+  $("kairausnappi").title = !omaVuoro ? eiVuoro : !q?.malmi ? "Suorita malminetsintä ensin" : q.kairaus ? "Ruutu on jo koekairattu"
     : "Koekairaa: selviää, kuinka suuri esiintymä on (pieni 50 %, keskisuuri 35 %, suuri 15 %)";
+  $("tonttinappi").disabled = !voi || !!omistaja || omaRaha < 100;
+  $("tonttinappi").title = !omaVuoro ? eiVuoro : omistaja ? "Tontti on jo ostettu" : omaRaha < 100 ? "Rahat eivät riitä (100 €)"
+    : "Osta tontti 100 eurolla: ruudun reunat muuttuvat sinun värisiksi";
 }
-for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", "koekairaus"]])
+for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", "koekairaus"], ["tonttinappi", "osta_tontti"], ["kartoitanappi", "kartoita"]])
   $(id).addEventListener("click", () => {
-    const r = valittuRuutu;
-    if (!r || ws?.readyState !== 1) return;
-    ws.send(JSON.stringify({ tyyppi, r: r.r, k: r.k }));
+    const n = omaNappula();
+    if (!n || ws?.readyState !== 1) return;
+    ws.send(JSON.stringify({ tyyppi, r: n.r, k: n.k }));
     $(id).disabled = true;
   });
+$("asetanappi").addEventListener("click", () => {
+  const r = valittuRuutu;
+  if (!r || omaNappula() || ws?.readyState !== 1) return;
+  ws.send(JSON.stringify({ tyyppi: "aseta", r: r.r, k: r.k }));
+  $("asetanappi").disabled = true;
+});
+$("lopetanappi").addEventListener("click", () => { if (ws?.readyState === 1) ws.send(JSON.stringify({ tyyppi: "lopeta_vuoro" })); });
+
+// --- Pelinappulat, siirtoruudut ja tontit ---
+const omaNappula = () => peli.nappulat.find((n) => n.id === omaId) || null;
+// Yksi askel naapuriin (myös vinottain), vain maaruutuun, vain vuoron alussa
+function voiSiirtya(r, k) {
+  const n = omaNappula();
+  if (!n || peli.vuorossa !== n.id || peli.liikkunut || ws?.readyState !== 1) return false;
+  if (Math.max(Math.abs(n.r - r), Math.abs(n.k - k)) !== 1) return false;
+  return lauta?.ruudut[r]?.[k] !== undefined && lauta.ruudut[r][k] !== ".";
+}
+const GEOLOGI_SVG = `<svg viewBox="0 0 16 16"><circle cx="8" cy="4" r="2.6"/><path d="M3 15c0-3.6 2.2-6.4 5-6.4s5 2.8 5 6.4z"/></svg>`;
+function paivitaPelilauta() {
+  if (!lauta) return;
+  // Nappulat ruudun keskelle; samassa ruudussa olevat vierekkäin
+  const kerros = $("nappulakerros"); kerros.innerHTML = "";
+  const ruuduittain = new Map();
+  for (const n of peli.nappulat) { const a = `${n.r},${n.k}`; ruuduittain.set(a, [...(ruuduittain.get(a) || []), n]); }
+  for (const lista of ruuduittain.values()) lista.forEach((n, i) => {
+    const el = document.createElement("div");
+    el.className = "nappula" + (n.id === peli.vuorossa ? " vuorossa" : "");
+    el.style.background = n.vari;
+    el.style.left = REUNA + (n.k + 0.5) * RUUTU + (i - (lista.length - 1) / 2) * 22 + "px";
+    el.style.top = REUNA + (n.r + 0.5) * RUUTU + "px";
+    el.title = n.nimi + (n.id === omaId ? " (sinä)" : "");
+    el.innerHTML = GEOLOGI_SVG;
+    kerros.appendChild(el);
+  });
+  // Tontit: reunat omistajan värillä (yhtenäisen alueen sisäreunat jätetään pois)
+  const tk = $("tonttikerros"); tk.innerHTML = "";
+  for (const [avain, id] of Object.entries(peli.tontit)) {
+    const n = peli.nappulat.find((x) => x.id === id);
+    if (!n) continue;
+    const [r, k] = avain.split(",").map(Number), sama = (rr, kk) => peli.tontit[`${rr},${kk}`] === id;
+    const el = document.createElement("div");
+    el.className = "tonttiruutu";
+    Object.assign(el.style, { left: REUNA + k * RUUTU + "px", top: REUNA + r * RUUTU + "px", width: RUUTU + "px", height: RUUTU + "px", borderColor: n.vari,
+      borderTopWidth: sama(r - 1, k) ? 0 : "5px", borderBottomWidth: sama(r + 1, k) ? 0 : "5px",
+      borderLeftWidth: sama(r, k - 1) ? 0 : "5px", borderRightWidth: sama(r, k + 1) ? 0 : "5px" });
+    el.title = `Tontti: ${n.nimi}`;
+    tk.appendChild(el);
+  }
+  // Mihin voi liikkua
+  const oma = omaNappula();
+  if (oma) for (let dr = -1; dr <= 1; dr++) for (let dk = -1; dk <= 1; dk++) {
+    if (!voiSiirtya(oma.r + dr, oma.k + dk)) continue;
+    const el = document.createElement("div");
+    el.className = "siirtoruutu";
+    Object.assign(el.style, { left: REUNA + (oma.k + dk) * RUUTU + 6 + "px", top: REUNA + (oma.r + dr) * RUUTU + 6 + "px", width: RUUTU - 12 + "px", height: RUUTU - 12 + "px" });
+    tk.appendChild(el);
+  }
+  paivitaPalkki();
+}
 
 // --- Löydöt: malminetsinnän tulos ja koekairauksen esiintymä ---
 // Palvelin arpoo luvun u (0–1); malmi valitaan ruudun kivilajiosuuksista kumulatiivisesti, joten
@@ -625,13 +711,6 @@ function loytoHtml(r, k) {
   return `<div class="loytotieto"><div>⛏ Malminetsintä: ${symboli(l.malmi.id)}<b>${l.malmi.nimi}</b> <i>(${l.kivi.nimi.toLowerCase()})</i></div>`
     + (l.koko ? `<div>🔩 Koekairaus: <b>${KOKO_TEKSTI[l.koko]}</b></div>` : "") + `</div>`;
 }
-$("kartoitanappi").addEventListener("click", () => {
-  const r = valittuRuutu;
-  if (!r || onAvoin(r.r, r.k) || ws?.readyState !== 1) return;
-  ws.send(JSON.stringify({ tyyppi: "kartoita", r: r.r, k: r.k }));
-  $("kartoitanappi").disabled = true;
-});
-
 // Tarkastelutila: kartta ilman metsää, jotta kallioperän arvontaa voi katsoa kokonaan
 $("ilmanmetsaa").checked = ilmanMetsaa;
 $("ilmanmetsaa").addEventListener("change", (e) => {

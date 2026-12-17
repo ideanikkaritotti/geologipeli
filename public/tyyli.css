@@ -267,3 +267,23 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .loytotieto b { color: #ffd98a; }
 .loytotieto i { opacity: .7; }
 .tp-napit { flex-wrap: wrap; }
+
+/* --- Pelinappulat, vuorot ja tontit --- */
+#tonttikerros, #nappulakerros { position: absolute; inset: 0; pointer-events: none; }
+.tonttiruutu { position: absolute; box-sizing: border-box; border: 0 solid; }
+.siirtoruutu { position: absolute; box-sizing: border-box; border: 3px dashed #fff4d6; background: #fff4d61f; border-radius: 4px; }
+/* Pelaajan merkki: saman kokoinen kuin kansallispuiston merkki (halkaisija 22 px + reunus), ruudun keskellä */
+.nappula { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid #f2e8ce; box-shadow: 0 1px 3px #000a; display: grid; place-items: center; transition: left .35s ease, top .35s ease; }
+.nappula svg { width: 16px; height: 16px; fill: #f2e8ce; }
+.nappula.vuorossa { box-shadow: 0 0 0 2px #2a2118, 0 0 0 5px #ffd98a, 0 1px 6px #000c; animation: vuorossa 1.4s ease-in-out infinite; }
+@keyframes vuorossa { 50% { box-shadow: 0 0 0 2px #2a2118, 0 0 0 8px #ffd98a66, 0 1px 6px #000c; } }
+.tp-vuoro { font-size: .8rem; margin: 0 2px 5px; display: flex; align-items: center; gap: .4rem; }
+.tp-vuoro .pallo { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #f2e8ce; flex: none; }
+.tp-vuoro:empty { display: none; }
+#lopetanappi { margin-left: auto; font: 700 .7rem system-ui, sans-serif; padding: 2px 8px; border-radius: 6px; border: 1.5px solid #2a2118;
+  background: linear-gradient(180deg, #f2e6c6, #dcc89c); color: #2a2118; cursor: pointer; }
+.toiminto.levea { width: 140px; }
+.toiminto .pelaaja { fill: var(--oma-vari, #c75a45); stroke: #2a2118; }
+.toiminto .tontti { fill: #d9b46a; stroke-dasharray: 2 2; } .toiminto .lippu { fill: var(--oma-vari, #c75a45); }
+.tp-napit[hidden], #lopetanappi[hidden] { display: none !important; }
