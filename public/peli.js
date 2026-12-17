@@ -46,10 +46,17 @@ $("liitylomake").addEventListener("submit", (e) => {
 });
 
 
+// Pysyvä tunniste, jolla palvelin muistaa pelaajan varat (sama selain = sama pelaaja).
+function pelaajaAvain() {
+  let a = localStorage.getItem("pelaajaAvain");
+  if (!a) { a = crypto.randomUUID(); localStorage.setItem("pelaajaAvain", a); }
+  return a;
+}
+
 function yhdista(nimi, hahmo, huone) {
   const prot = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${prot}//${location.host}/ws/${encodeURIComponent(huone)}`);
-  ws.onopen = () => { $("tila").textContent = "yhdistetty"; $("tilapilleri").classList.add("yhdistetty"); ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo })); };
+  ws.onopen = () => { $("tila").textContent = "yhdistetty"; $("tilapilleri").classList.add("yhdistetty"); ws.send(JSON.stringify({ tyyppi: "liity", nimi, hahmo, avain: pelaajaAvain() })); };
   ws.onclose = () => {
     $("tila").textContent = "yhdistetään uudelleen…"; $("tilapilleri").classList.remove("yhdistetty");
     setTimeout(() => yhdista(nimi, hahmo, huone), 2000);
@@ -66,7 +73,9 @@ function kasitteleViesti(v) {
       v.pelaajat.forEach(lisaaPelaaja);
       if (v.porssi) asetaPorssi(v.porssi, v.kourut);
       asetaKalliopera(v.kalliopera?.siemen ?? 0);
+      if (v.varat) asetaVarat(v.varat);
       break;
+    case "varat": asetaVarat(v.varat); break;
     case "kalliopera":
       asetaKalliopera(v.siemen);
       chatRivi(null, v.siemen ? `${v.nimi} arpoi uuden kallioperän (kartta #${v.siemen})` : `${v.nimi} vaihtoi laudaksi oikean Suomen kallioperän`);
@@ -291,7 +300,7 @@ function malmiHtml(osat) {
   const lista = malmipotentiaali(osat);
   if (!lista.length) return "";
   return `<div class="malmitieto"><div class="malmiotsikko">⛏ Mitä täältä voi löytää</div>` + lista.map(([m, , taso, sana]) =>
-    `<div class="malmirivi"><i style="background:${m.vari}"></i><span>${m.nimi}</span><span class="pisteet">${"●".repeat(taso)}<em>${"●".repeat(3 - taso)}</em></span><b>${sana}</b></div>`).join("") + `</div>`;
+    `<div class="malmirivi">${symboli(m.id)}<span>${m.nimi}</span><span class="pisteet">${"●".repeat(taso)}<em>${"●".repeat(3 - taso)}</em></span><b>${sana}</b></div>`).join("") + `</div>`;
 }
 
 function naytaRuutu(ruutu, e, kiinnita = false) {
@@ -429,7 +438,7 @@ function rakennaSelite() {
     if (!kivet.length) continue;
     const rivi = document.createElement("li");
     rivi.className = "malmiryhma";
-    rivi.innerHTML = `<label><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}><b style="color:${m.vari}">${m.nimi}</b></label><span class="kivet"></span>`;
+    rivi.innerHTML = `<label><input type="checkbox" value="${m.id}"${valitutMalmit.has(m.id) ? " checked" : ""}>${symboli(m.id)}<b style="color:${m.vari}">${m.nimi}</b></label><span class="kivet"></span>`;
     const ruksi = rivi.querySelector("input");
     ruksi.addEventListener("change", () => { ruksi.checked ? valitutMalmit.add(m.id) : valitutMalmit.delete(m.id); paivitaKorostus(); });
     for (const [y, i] of kivet) {
