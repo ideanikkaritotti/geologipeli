@@ -26,6 +26,8 @@ const VARIT = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4",
 const KOURUT = [-50, -25, -15, -5, 0, 10, 15, 25, 50, 100];
 const RIVIT = KOURUT.length - 1;
 const MALMIHINNAT = { kulta: 1200, nico: 420, cr: 260, cuzn: 300, li: 340, fosfaatti: 150, fev: 110, teoll: 70, kivi: 40 };
+const ALKURAHA = 1000;         // uuden pelaajan rahat euroina
+const AVAIN_OK = /^[a-zA-Z0-9-]{8,64}$/;
 const HISTORIA = 40;          // montako vuotta kurssihistoriaa säilytetään
 const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii loppuun)
 const ARVONTA_VALI_MS = 1500; // kallioperän uudelleenarvonnan minimiväli
@@ -81,6 +83,15 @@ export class Pelihuone extends DurableObject {
     return this._kalliopera;
   }
 
+  // Pelaajan varat (raha + malmit) huoneen muistissa, avaimena selaimen pysyvä tunniste.
+  async varat(avain) {
+    const nimi = "varat:" + avain;
+    let v = await this.ctx.storage.get(nimi);
+    if (!v) { v = { raha: ALKURAHA }; await this.ctx.storage.put(nimi, v); }
+    for (const id of Object.keys(MALMIHINNAT)) v[id] ??= 0;
+    return v;
+  }
+
   pelaajat() {
     return this.ctx.getWebSockets()
       .map((ws) => ws.deserializeAttachment())
@@ -104,9 +115,10 @@ export class Pelihuone extends DurableObject {
     if (viesti.tyyppi === "liity") {
       p.nimi = String(viesti.nimi || "Geologi").slice(0, 24);
       p.hahmo = HAHMOT.includes(viesti.hahmo) ? viesti.hahmo : HAHMOT[0];
+      const avain = AVAIN_OK.test(String(viesti.avain)) ? String(viesti.avain) : p.id;
       ws.serializeAttachment(p);
       const kp = await this.kalliopera();
-      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen } }));
+      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen }, varat: await this.varat(avain) }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);
     } else if (viesti.tyyppi === "liiku" && p.nimi) {
       const x = Number(viesti.x), y = Number(viesti.y);

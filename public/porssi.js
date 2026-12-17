@@ -27,7 +27,7 @@ function piirraKurssit() {
     const h = porssi.hinnat[m.id];
     if (!h) continue;
     const li = document.createElement("li");
-    li.innerHTML = `<span class="kurssinimi"><i style="background:${m.vari}"></i>${m.nimi}</span>
+    li.innerHTML = `<span class="kurssinimi">${symboli(m.id)}${m.nimi}</span>
       <canvas width="128" height="44"></canvas><b></b><span class="kurssimuutos"></span>`;
     const cv = li.querySelector("canvas"), arvot = h.slice(-VIIVAN_VUODET);
     const naytaVuosi = (i) => {     // i = indeksi arvoissa, -1 = nykyhetki
@@ -246,7 +246,7 @@ function vuodenvaihde(v) {
     porssi.hinnat[p.m.id]?.push(uusi);                 // kurssiviivan uusi piste heti
     piirraKurssit();
     const rivi = document.createElement("div");
-    rivi.innerHTML = `<i style="background:${p.m.vari}"></i><span>${p.m.nimi}</span><b class="${muutos > 0 ? "nousu" : muutos < 0 ? "lasku" : ""}">${prosentti(muutos)}</b>`;
+    rivi.innerHTML = `${symboli(p.m.id)}<span>${p.m.nimi}</span><b class="${muutos > 0 ? "nousu" : muutos < 0 ? "lasku" : ""}">${prosentti(muutos)}</b>`;
     tulokset.appendChild(rivi);
   }
 
