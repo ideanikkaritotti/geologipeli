@@ -352,12 +352,12 @@ window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta();
 
 // Lauta piirretään vasta, kun palvelin kertoo huoneen kallioperän siemenen (ks. asetaKalliopera).
 let maski = null, oikeatKivitiedot = null, vesikerros = null;
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "maski.json"].map((f) => fetch(f + "?v=36").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, mask]) => {
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "maski.json"].map((f) => fetch(f + "?v=37").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, mask]) => {
   // Kvartsiitti piirretään violettina (turkoosi sekoittuisi järviin), selite samaan sävyyn
   kivet.yksikot.find((y) => y.nimi === "Kvartsiitti").vari = "#8a84aa";
   lauta = data; oikeatKivitiedot = kivet; maski = mask; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
-  vesikerros = await lataaKuva("vesikerros.webp?v=36");
+  vesikerros = await lataaKuva("vesikerros.webp?v=37");
   kaynnista();
 });
 
@@ -475,7 +475,12 @@ function paivitaKorostus() {
   c.fillStyle = "rgba(14,10,6,.68)"; c.fillRect(0, 0, W, H);
   for (const i of kivet) {
     const merkki = String.fromCharCode(97 + i), alue = new Path2D();
-    kivitiedot.kivikartta.forEach((rivi, y) => { for (let x = 0; x < rivi.length; x++) if (rivi[x] === merkki) alue.rect(x * px, y * px, px, px); });
+    kivitiedot.kivikartta.forEach((rivi, y) => {      // vierekkäiset solut yhdeksi suorakaiteeksi
+      for (let x = rivi.indexOf(merkki); x >= 0; x = rivi.indexOf(merkki, x)) {
+        let x1 = x; while (rivi[x1] === merkki) x1++;
+        alue.rect(x * px, y * px, (x1 - x) * px, px); x = x1;
+      }
+    });
     c.save(); c.clip(alue); c.drawImage(pohjakuva, 0, 0, W, H);   // kivilajin alueet täysin kirkkaina
     c.fillStyle = kivitiedot.yksikot[i].vari; c.globalAlpha = 0.3; c.fillRect(0, 0, W, H); c.restore();
   }
