@@ -42,7 +42,7 @@ small { color: #555; }
 #kivikerros { position: absolute; left: 0; top: 0; pointer-events: none; }
 #kartta.kivikorostus #malmikerros { display: none; }
 #selitelista .kivinimi { display: inline-flex; gap: .3rem; align-items: center; cursor: pointer; }
-#selitelista li.malmiryhma { display: grid; grid-template-columns: 11.6rem 1fr; gap: .15rem .4rem; align-items: start; margin: 0 0 0 -4px; padding: .22rem 4px; border-top: 1px solid var(--lasireuna); }
+#selitelista li.malmiryhma { display: grid; grid-template-columns: 11rem 1fr; gap: .15rem .4rem; align-items: start; margin: 0 0 0 -4px; padding: .22rem 4px; border-top: 1px solid var(--lasireuna); }
 #selitelista li.malmiryhma:first-child { border-top: 0; }
 #selitelista li.malmiryhma label { display: flex; gap: .35rem; align-items: center; cursor: pointer; font-size: .85rem; white-space: nowrap; }
 #selitelista li.malmiryhma input { margin: 0; accent-color: #d98a3a; }
