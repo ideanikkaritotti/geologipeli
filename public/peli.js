@@ -312,16 +312,16 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
   tieto.hidden = false;
   const osat = koostumus(ruutu.r, ruutu.k), avain = `${ruutu.r},${ruutu.k}`;
   const puistoHtml = onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(avain);
-      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "";
+      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat asukkaiden tyytyväisyyttä.</i></div>`; })() : "";
   if (!onAvoin(ruutu.r, ruutu.k)) {
     tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>`
       + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="metsatieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
       + `<div class="metsatieto">🌲 Metsää. Kallioperä on tuntematon.<br><i>Valitse ruutu ja kartoita sen kallioperä.</i></div>` + puistoHtml;
-  } else tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}<span class="otsikkovihje">osuus = todennäköisyys löytää malmia</span></div>` + osat.map(([t, p]) =>
+  } else tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}<span class="otsikkovihje">osuus = todennäköisyys löytää malmia</span></div><div class="kivitaulu">` + osat.map(([t, p]) =>
     { const m = malmiKivelle(t.nimi);
       return `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b>`
         + (m ? `<span class="kivimalmi" title="${p} %:n todennäköisyys: ${m.nimi}">${symboli(m.id)}<span>${m.nimi}</span></span>` : "<span></span>") + `</div>`; }).join("")
-    + puistoHtml
+    + `</div>` + puistoHtml
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
     `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("")

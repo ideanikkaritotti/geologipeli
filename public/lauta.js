@@ -78,7 +78,7 @@ async function piirraLauta(canvas, data, pohja, vaihtoehdot = {}) {
     kp.r = paras.r; kp.k = paras.k; varattu.add(`${paras.r},${paras.k}`);
   }
   data.tiet = data.tiet || laskeTiet(data);
-  piirraTiet(c, data.tiet);
+  // radat ja laivareitit piirretään metsäkerrokselle laudan päälle (metsa.js), jotta ne näkyvät aina
   const kraatteriSade = (kr) => 9 + Math.min(kr.lapimitta, 17) / 17 * 12; // mahtuu ruutuun heitteleineen
   for (const kr of data.kraatterit || []) kraatteri(c, (kr.k + 0.5) * RUUTU, (kr.r + 0.5) * RUUTU, kraatteriSade(kr), rnd);
   c.font = "italic bold 13px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -301,7 +301,7 @@ function laskeTiet(data) {
   return tiet;
 }
 
-// Tiet laudalle: vaalea hiekkatie musteääriviivalla, rata mustavalkoisena ratakiskona,
+// Radat ja reitit: junaradat kiskoineen ja pölkkyineen,
 // laivareitti katkoviivana merellä pienen laivan kera.
 function piirraTiet(c, tiet) {
   c.save(); c.lineCap = "round"; c.lineJoin = "round";
@@ -315,22 +315,14 @@ function piirraTiet(c, tiet) {
     return tulos;
   };
   const viiva = (pts) => { c.beginPath(); pts.forEach(([x, y], a) => (a ? c.lineTo(x * KM, y * KM) : c.moveTo(x * KM, y * KM))); c.stroke(); };
-  const maatiet = tiet.filter((t) => t.tyyppi === "tie");
-  for (const [vari, lev] of [["rgba(30,22,14,.35)", 9], ["#2a2118", 5.5], ["#dcc58e", 3]]) {
-    c.strokeStyle = vari; c.lineWidth = lev;
-    for (const tie of maatiet) for (const o of osat(tie, false)) viiva(o);
-  }
-  c.strokeStyle = "rgba(242,232,206,.8)"; c.lineWidth = 2; c.setLineDash([6, 6]);
-  for (const tie of maatiet) for (const o of osat(tie, true)) viiva(o);
-  c.setLineDash([]);
-  for (const rata of tiet.filter((t) => t.tyyppi === "rata")) {
-    c.lineCap = "butt";
-    c.strokeStyle = "rgba(30,22,14,.35)"; c.lineWidth = 10; viiva(rata.pisteet);
-    c.strokeStyle = "#1e1710"; c.lineWidth = 6.5; viiva(rata.pisteet);
-    c.strokeStyle = "#f2e8ce"; c.lineWidth = 3.5; viiva(rata.pisteet);
-    c.strokeStyle = "#1e1710"; c.setLineDash([9, 9]); viiva(rata.pisteet); c.setLineDash([]);
-    c.lineCap = "round";
-  }
+  // Kaikki maayhteydet ovat junaratoja: soraratapenger, mustat ratapölkyt ja kiskot.
+  const radat = tiet.filter((t) => t.tyyppi === "tie" || t.tyyppi === "rata").flatMap((t) => osat(t, false));
+  c.strokeStyle = "rgba(20,15,8,.4)"; c.lineWidth = 11; radat.forEach(viiva);          // varjo
+  c.strokeStyle = "#8a7a5c"; c.lineWidth = 8; radat.forEach(viiva);                    // penger
+  c.strokeStyle = "#2a2118"; c.lineCap = "butt"; c.lineWidth = 7; c.setLineDash([1.6, 3.4]); radat.forEach(viiva); // pölkyt
+  c.setLineDash([]); c.lineWidth = 4.2; c.strokeStyle = "#2a2118"; radat.forEach(viiva);   // kiskot: musta reuna…
+  c.lineWidth = 2; c.strokeStyle = "#8a7a5c"; radat.forEach(viiva);                       // …ja väli
+  c.lineCap = "round";
   for (const reitti of tiet.filter((t) => t.tyyppi === "laiva")) {
     c.strokeStyle = "rgba(20,50,60,.45)"; c.lineWidth = 7; c.setLineDash([12, 8]); viiva(reitti.pisteet);
     c.strokeStyle = "#f2e8ce"; c.lineWidth = 3.6; viiva(reitti.pisteet); c.setLineDash([]);

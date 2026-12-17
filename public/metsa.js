@@ -1,5 +1,5 @@
 // Metsäpeite: Suomen maa-alue on metsän peitossa kuten naapurimaat. Näkyvissä ovat vain kaupungit,
-// niitä yhdistävät tiet (kapea aukko tien ympärillä) ja kartoitetut ruudut. Kaupunkien ruudutkin
+// niitä yhdistävät junaradat (piirretään metsän päälle) ja kartoitetut ruudut. Kaupunkien ruudutkin
 // ovat metsää: kylä ja nimi piirretään metsän päälle, kallioperä paljastuu vasta kartoittamalla. Kartoitus avaa ruudun
 // kallioperän kaikille pelaajille; aukko ulottuu hieman naapuriruutuihin, joten myös lähiseudun
 // kalliosta näkyy vilauksia. Metsä piirretään omalle kankaalleen (#metsakerros) laudan päälle.
@@ -54,24 +54,12 @@ function metsaKuvio() {
 // jotta aukot näyttävät metsään hakatuilta eivätkä suorakaiteilta.
 function metsaAukot(data, avoimet) {
   const L = data.km.leveys, K = data.km.korkeus, p = data.pieni;
-  const ruudut = new Float32Array(L * K), tiet = new Float32Array(L * K);
+  const ruudut = new Float32Array(L * K);
   for (const avain of avoimet) {
     const [r, k] = avain.split(",").map(Number);
     for (let y = r * p; y < (r + 1) * p; y++) ruudut.fill(1, y * L + k * p, y * L + (k + 1) * p);
   }
-  const leima = (x, y, sade) => {                                 // pyöreä leima tien kohdalle
-    for (let yy = Math.floor(y - sade); yy <= y + sade; yy++) for (let xx = Math.floor(x - sade); xx <= x + sade; xx++)
-      if (xx >= 0 && yy >= 0 && xx < L && yy < K && (xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2 <= sade * sade) tiet[yy * L + xx] = 1;
-  };
-  for (const tie of data.tiet || []) {
-    if (tie.tyyppi === "laiva") continue;
-    const pts = tie.pisteet;
-    for (let a = 0; a < pts.length - 1; a++) {
-      if (tie.lautta[a] && tie.lautta[a + 1]) continue;
-      const [x0, y0] = pts[a], [x1, y1] = pts[a + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5));
-      for (let t = 0; t <= n; t++) leima(x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n, 1.3);
-    }
-  }
+  // Radat eivät hakkaa metsään aukkoa: ne piirretään metsän päälle (piirraMetsa)
   const sumenna = (a, sade) => {                                  // laatikkosumennus vaaka + pysty
     const t = new Float32Array(L * K), d = 2 * sade + 1;
     for (let y = 0; y < K; y++) { let s = 0; const o = y * L;
@@ -80,14 +68,12 @@ function metsaAukot(data, avoimet) {
       for (let y = -sade; y < K + sade; y++) { if (y + sade < K) s += t[(y + sade) * L + x]; if (y - sade - 1 >= 0) s -= t[(y - sade - 1) * L + x]; if (y >= 0 && y < K) a[y * L + x] = s / d; } }
   };
   sumenna(ruudut, 3); sumenna(ruudut, 3);
-  sumenna(tiet, 1);
   const kohina = teeKohina(mulberry(777));
   const alfa = new Float32Array(L * K);
   for (let y = 0; y < K; y++) for (let x = 0; x < L; x++) {
     const i = y * L + x, n = kohina.fbm(x / 5, y / 5, 3);
     const a1 = (ruudut[i] - 0.3 + 0.2 * n) * 5 + 0.5;      // ruutuaukko ulottuu pari km ruudun yli
-    const a2 = (tiet[i] - 0.4 + 0.25 * n) * 3 + 0.5;
-    alfa[i] = Math.min(1, Math.max(0, a1, a2));
+    alfa[i] = Math.min(1, Math.max(0, a1));
   }
   return alfa;
 }
@@ -109,7 +95,7 @@ function piirraMetsa(canvas, data, vesikerros, avoimet, ilmanMetsaa = false) {
   c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H);
   if (ilmanMetsaa) {                                                // tarkastelutila: koko kallioperä näkyvissä
     piirraRuudukko(c, data);
-    piirraTiet(c, (data.tiet || []).filter((t) => t.tyyppi === "laiva"));
+    piirraTiet(c, data.tiet || []);
     piirraKaupungit(c, data);
     return;
   }
@@ -139,6 +125,6 @@ function piirraMetsa(canvas, data, vesikerros, avoimet, ilmanMetsaa = false) {
   c.globalCompositeOperation = "source-over";
   c.drawImage(alfaKankaalle(varjo, L, K, [12, 16, 8]), 0, 0, W, H);
   piirraRuudukko(c, data);
-  piirraTiet(c, (data.tiet || []).filter((t) => t.tyyppi === "laiva"));   // laivareitit meren päälle
+  piirraTiet(c, data.tiet || []);                                  // junaradat ja laivareitit metsän päälle
   piirraKaupungit(c, data);                                        // kylät ja nimet metsän päälle
 }
