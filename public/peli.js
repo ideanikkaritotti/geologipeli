@@ -364,14 +364,22 @@ function naytaRuutu(ruutu, e, kiinnita = true) {
   if (kiinnita === true) {
     if (NAYTA_GEOLOGIT) tieto.insertAdjacentHTML("beforeend", `<button id="siirratanne">Siirrä geologi tähän</button>`);
     if (NAYTA_GEOLOGIT) $("siirratanne").onclick = () => { siirraGeologi(ruutu); naytaRuutu(null, null, true); };
-    tieto.style.left = tieto.style.top = "";
+    tieto.style.left = tieto.style.top = tieto.style.bottom = "";
     return;
   }
-  const r = $("peli").getBoundingClientRect();
-  const x = e.clientX - r.left + 16, y = e.clientY - r.top + 18;
-  tieto.style.left = Math.min(x, r.width - tieto.offsetWidth - 8) + "px";
-  tieto.style.top = Math.min(y, r.height - tieto.offsetHeight - 8) + "px";
+  telakoiRuututieto();
 }
+// Hiirellä ruututiedot alas toimintopalkin oikealle puolelle (käyttäjän toive); jos tila ei riitä, palkin yläpuolelle
+function telakoiRuututieto() {
+  const tieto = $("ruututieto");
+  if (tieto.hidden || tieto.classList.contains("kiinnitetty")) return;
+  const r = $("peli").getBoundingClientRect(), pk = $("toimintopalkki").getBoundingClientRect();
+  const vasen = pk.right - r.left + 10, ala = r.bottom - pk.bottom;
+  tieto.style.top = "";
+  if (vasen + tieto.offsetWidth <= r.width - 8) { tieto.style.left = vasen + "px"; tieto.style.bottom = ala + "px"; }
+  else { tieto.style.left = pk.left - r.left + "px"; tieto.style.bottom = r.bottom - pk.top + 10 + "px"; }
+}
+window.addEventListener("resize", telakoiRuututieto);
 ikkuna.addEventListener("pointerleave", () => korostaRuutu(null));
 
 // --- Pallonapit ja kelluvat paneelit ---
@@ -581,6 +589,9 @@ function valitseRuutu(ruutu) {
 // Toimintopalkki: ennen nappulan asettamista valittu ruutu (Aseta geologi tähän),
 // sen jälkeen aina oman nappulan ruutu. Toiminnot vain omalla vuorolla.
 function paivitaPalkki() {
+  paivitaPalkkiSisalto(); telakoiRuututieto();
+}
+function paivitaPalkkiSisalto() {
   const oma = omaNappula(), vuorossa = peli.nappulat.find((n) => n.id === peli.vuorossa);
   const omaVuoro = !!oma && peli.vuorossa === oma.id, yhteys = ws?.readyState === 1;
   if (oma) $("toimintopalkki").style.setProperty("--oma-vari", oma.vari);
