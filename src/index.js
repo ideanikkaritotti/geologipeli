@@ -31,6 +31,7 @@ const AVAIN_OK = /^[a-zA-Z0-9-]{8,64}$/;
 const HISTORIA = 40;          // montako vuotta kurssihistoriaa säilytetään
 const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii loppuun)
 const ARVONTA_VALI_MS = 1500; // kallioperän uudelleenarvonnan minimiväli
+const KARTOITUKSIA_MAX = 2200;  // enemmän kuin laudalla on ruutuja
 const uusiSiemen = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
 
 function uusiPorssi() {
@@ -83,6 +84,12 @@ export class Pelihuone extends DurableObject {
     return this._kalliopera;
   }
 
+  // Kartoitetut ruudut: [{r, k, nimi}], nollataan kun kallioperä arvotaan uudelleen
+  async kartoitetut() {
+    if (!this._kartoitetut) this._kartoitetut = (await this.ctx.storage.get("kartoitetut")) || [];
+    return this._kartoitetut;
+  }
+
   // Pelaajan varat (raha + malmit) huoneen muistissa, avaimena selaimen pysyvä tunniste.
   async varat(avain) {
     const nimi = "varat:" + avain;
@@ -118,7 +125,7 @@ export class Pelihuone extends DurableObject {
       const avain = AVAIN_OK.test(String(viesti.avain)) ? String(viesti.avain) : p.id;
       ws.serializeAttachment(p);
       const kp = await this.kalliopera();
-      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen }, varat: await this.varat(avain) }));
+      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen }, kartoitetut: await this.kartoitetut(), varat: await this.varat(avain) }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);
     } else if (viesti.tyyppi === "liiku" && p.nimi) {
       const x = Number(viesti.x), y = Number(viesti.y);
@@ -133,7 +140,17 @@ export class Pelihuone extends DurableObject {
       if (Date.now() - kp.viimeksi < ARVONTA_VALI_MS) return;
       kp.siemen = viesti.oikea ? 0 : uusiSiemen(); kp.viimeksi = Date.now();
       await this.ctx.storage.put("kalliopera", kp);
+      this._kartoitetut = []; await this.ctx.storage.put("kartoitetut", []);
       this.lahetaKaikille({ tyyppi: "kalliopera", siemen: kp.siemen, nimi: p.nimi });
+    } else if (viesti.tyyppi === "kartoita" && p.nimi) {
+      const r = viesti.r, k = viesti.k;
+      if (!Number.isInteger(r) || !Number.isInteger(k) || r < 0 || r >= 60 || k < 0 || k >= 36) return;
+      const lista = await this.kartoitetut();
+      if (lista.length >= KARTOITUKSIA_MAX || lista.some((q) => q.r === r && q.k === k)) return;
+      const merkinta = { r, k, nimi: p.nimi };
+      lista.push(merkinta);
+      await this.ctx.storage.put("kartoitetut", lista);
+      this.lahetaKaikille({ tyyppi: "kartoitettu", ...merkinta, vari: p.vari });
     } else if (viesti.tyyppi === "chat" && p.nimi) {
       const teksti = String(viesti.teksti || "").slice(0, 200);
       if (teksti) this.lahetaKaikille({ tyyppi: "chat", nimi: p.nimi, vari: p.vari, teksti });
