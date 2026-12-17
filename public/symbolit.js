@@ -158,6 +158,6 @@ function asetaVarat(uudet) {
 
 rakennaResurssipalkki();
 asetaVarat(varat);
-// Mobiilissa paneelit avautuvat palkin alle, jotta varat näkyvät aina.
-new ResizeObserver(([e]) => document.documentElement.style.setProperty("--ylaosa", `${Math.round(e.target.offsetHeight)}px`))
-  .observe(document.getElementById("vasenyla"));
+// Mobiilissa paneelit avautuvat pystypalkin oikealle puolelle, jotta varat näkyvät aina.
+new ResizeObserver(([e]) => document.documentElement.style.setProperty("--vasenleveys", `${Math.round(e.target.offsetWidth)}px`))
+  .observe(document.getElementById("resurssipalkki"));
