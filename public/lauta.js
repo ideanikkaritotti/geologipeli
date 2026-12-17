@@ -204,6 +204,8 @@ function piirraKaupungit(c, data) {
 // Erikoisyhteydet (käyttäjän toiveet): rata Joensuusta Kuopioon pohjoista kautta (Outokummun
 // suunnalta) ja laivareitti Maarianhaminasta Turkuun. Maarianhamina ei kuulu tieverkkoon.
 const RATA_JOENSUU_KUOPIO = { mista: "Joensuu", minne: "Kuopio", kautta: [[548, 828], [512, 812]] };
+// Yhteydet, joita ei rakenneta (käyttäjän toive)
+const POISTETUT_YHTEYDET = [["Lahti", "Mikkeli"]];
 const LAIVAREITIT = [{ mista: "Maarianhamina", minne: "Turku", kautta: [[62, 1097], [95, 1106], [140, 1112]] }];
 
 function laskeTiet(data) {
@@ -227,11 +229,20 @@ function laskeTiet(data) {
   const parit = [];
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!saarella.has(i) && !saarella.has(j)) parit.push([et(i, j), i, j]);
   parit.sort((a, b) => a[0] - b[0]);
+  // Radat eivät haaraudu eivätkä risteä: yhteys hylätään, jos sen linnuntie leikkaa jo valitun yhteyden.
+  const poistettu = (i, j) => POISTETUT_YHTEYDET.some(([a, b]) => (kaup[i].nimi === a && kaup[j].nimi === b) || (kaup[i].nimi === b && kaup[j].nimi === a));
+  const ristikkain = (a, b, c, d) => {
+    if (a === c || a === d || b === c || b === d) return false;
+    const o = (p, q, r) => Math.sign((kaup[q].x - kaup[p].x) * (kaup[r].y - kaup[p].y) - (kaup[q].y - kaup[p].y) * (kaup[r].x - kaup[p].x));
+    return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+  };
   const kaaret = [];
+  if (ri >= 0 && rj >= 0) kaaret.push([ri, rj]);                  // rata Joensuu–Kuopio (lasketaan erikseen)
   for (const [d, i, j] of parit) {
-    if (verkko[i][j] <= 1.4 * d) continue;
+    if (verkko[i][j] <= 1.4 * d || poistettu(i, j) || kaaret.some(([a, b]) => ristikkain(i, j, a, b))) continue;
     kaaret.push([i, j]); lisaaKaari(i, j, d);
   }
+  if (ri >= 0 && rj >= 0) kaaret.shift();
   const maasto = new Float32Array(L * K), meri = new Float32Array(L * K);
   for (let r = 0; r < K; r++) for (let c = 0; c < L; c++) {
     const t = m.rivit[r][c];
@@ -247,7 +258,7 @@ function laskeTiet(data) {
     const alku = r0 * L + c0, loppu = r1 * L + c1;
     const g = new Float32Array(L * K).fill(Infinity), mista = new Int32Array(L * K).fill(-1);
     const keko = [[0, alku]]; g[alku] = 0;
-    const minimi = tieAlennus ? 0.45 : 1;
+    const minimi = 1;
     const h = (q) => minimi * 1.2 * Math.hypot((q % L) - c1, ((q / L) | 0) - r1);
     const lisaa = (f, q) => { keko.push([f, q]); let k = keko.length - 1; while (k) { const y = (k - 1) >> 1; if (keko[y][0] <= keko[k][0]) break; [keko[y], keko[k]] = [keko[k], keko[y]]; k = y; } };
     const ota = () => { const ylin = keko[0], v = keko.pop(); if (keko.length) { keko[0] = v; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let s = k; if (a < keko.length && keko[a][0] < keko[s][0]) s = a; if (b < keko.length && keko[b][0] < keko[s][0]) s = b; if (s === k) break; [keko[s], keko[k]] = [keko[k], keko[s]]; k = s; } } return ylin; };
@@ -260,7 +271,8 @@ function laskeTiet(data) {
         if (!dr && !dc) continue;
         const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= K || cc < 0 || cc >= L) continue;
         const w = rr * L + cc, pit = dr && dc ? 1.414 : 1;
-        const v = g[q] + pit * (tieAlennus && tie[w] ? 0.45 : hinta[w]);
+        const lahella = Math.hypot(cc - c0, rr - r0) < 4 || Math.hypot(cc - c1, rr - r1) < 4;
+        const v = g[q] + pit * (hinta[w] + (tieAlennus && !lahella ? (tie[w] === 1 ? 12 : tie[w] === 2 ? 4 : 0) : 0));
         if (v < g[w]) { g[w] = v; mista[w] = q; lisaa(v + h(w), w); }
       }
     }
@@ -274,7 +286,14 @@ function laskeTiet(data) {
       const osa = haku(pisteetLapi[a], pisteetLapi[a + 1], hinta, tieAlennus);
       solut = solut.concat(a ? osa.slice(1) : osa);
     }
-    if (merkitse) for (const q of solut) tie[q] = 1;
+    if (merkitse) for (const q of solut) {                       // rata (1) ja sen vieruskaista (2): muut radat väistävät
+      tie[q] = 1;
+      const r = (q / L) | 0, c = q % L;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        const w = (r + dr) * L + c + dc;
+        if (r + dr >= 0 && r + dr < K && c + dc >= 0 && c + dc < L && !tie[w]) tie[w] = 2;
+      }
+    }
     let pisteet = solut.map((q) => [((q % L) + 0.5) * res, (((q / L) | 0) + 0.5) * res]);
     pisteet[0] = pisteetLapi[0]; pisteet[pisteet.length - 1] = pisteetLapi[pisteetLapi.length - 1];
     for (let kerta = 0; kerta < 3; kerta++) {                    // Chaikin-pehmennys
@@ -290,8 +309,8 @@ function laskeTiet(data) {
   }
   const xy = (i) => [kaup[i].x, kaup[i].y];
   const tiet = [];
+  if (ri >= 0 && rj >= 0) tiet.push({ tyyppi: "rata", ...reitti([xy(ri), ...RATA_JOENSUU_KUOPIO.kautta, xy(rj)], maasto, true, true) });
   for (const [i, j] of kaaret) tiet.push({ tyyppi: "tie", ...reitti([xy(i), xy(j)], maasto, true, true) });
-  if (ri >= 0 && rj >= 0) tiet.push({ tyyppi: "rata", ...reitti([xy(ri), ...RATA_JOENSUU_KUOPIO.kautta, xy(rj)], maasto, false, false) });
   for (const l of LAIVAREITIT) {
     const i = indeksi(l.mista), j = indeksi(l.minne);
     if (i < 0 || j < 0) continue;
