@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Geologipeli</title>
-<link rel="stylesheet" href="tyyli.css?v=48">
+<link rel="stylesheet" href="tyyli.css?v=49">
 </head>
 <body>
 <div id="liittyminen">
@@ -27,8 +27,10 @@
       <canvas id="kivikerros" hidden></canvas>
       <canvas id="metsakerros"></canvas>
       <div id="korostus"></div>
+      <div id="tonttikerros"></div>
       <div id="valinta"></div>
       <div id="loytokerros"></div>
+      <div id="nappulakerros"></div>
       <div id="pelaajakerros"></div>
     </div>
   </div>
@@ -46,8 +48,15 @@
 
   <!-- Toimintopalkki: valitun ruudun toiminnot vasemmassa alanurkassa -->
   <div id="toimintopalkki">
-    <div class="tp-otsikko"><b id="tpruutu">Valitse ruutu kartalta</b><span id="tptila"></span></div>
-    <div class="tp-napit">
+    <div class="tp-vuoro" id="tpvuoro"></div>
+    <div class="tp-otsikko"><b id="tpruutu">Valitse ruutu kartalta</b><span id="tptila"></span><button id="lopetanappi" type="button" hidden>Lopeta vuoro</button></div>
+    <div class="tp-napit" id="asetus" hidden>
+      <button id="asetanappi" class="toiminto levea" type="button" disabled>
+        <svg viewBox="0 0 40 40"><circle class="pelaaja" cx="20" cy="17" r="11"/><path class="kiilto" d="M14 22l7-8M18 12l6 4"/><path class="varsi" d="M20 28v8"/></svg>
+        <span>Aseta geologi tähän</span>
+      </button>
+    </div>
+    <div class="tp-napit" id="toiminnot">
       <button id="kartoitanappi" class="toiminto" type="button" disabled title="Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille">
         <svg viewBox="0 0 40 40"><path class="kerros1" d="M3 30l9-5 8 3 8-4 9 4v7H3z"/><path class="kerros2" d="M3 24l9-5 8 3 8-4 9 4v6l-9-4-8 4-8-3-9 5z"/><circle class="linssi" cx="23" cy="13" r="7"/><path class="varsi" d="M18 18l-6 6"/><path class="kiilto" d="M20 10a4 4 0 0 1 4-1.5"/></svg>
         <span>Kartoita kallioperä</span>
@@ -59,6 +68,10 @@
       <button id="kairausnappi" class="toiminto" type="button" disabled>
         <svg viewBox="0 0 40 40"><path class="kerros1" d="M3 28h34v9H3z"/><path class="torni" d="M15 4h10l-2 6h-6zM17 10h6v8h-6z"/><path class="varsi" d="M20 18v14"/><path class="kiilto" d="M11 28l4-4M29 28l-4-4"/></svg>
         <span>Koekairaa</span>
+      </button>
+      <button id="tonttinappi" class="toiminto" type="button" disabled>
+        <svg viewBox="0 0 40 40"><path class="kerros2" d="M5 28l15-7 15 7-15 8z"/><path class="tontti" d="M9 28l11-5 11 5-11 6z"/><path class="varsi" d="M28 25V8"/><path class="lippu" d="M28 8h-9l3 3-3 3h9z"/></svg>
+        <span>Osta tontti (100 €)</span>
       </button>
       <button class="toiminto" type="button" disabled title="Tulossa">
         <svg viewBox="0 0 40 40"><path class="kerros1" d="M3 26l10-8 6 4 6-6 12 10v11H3z"/><path class="torni" d="M15 37v-9a5 5 0 0 1 10 0v9z"/><path class="varsi" d="M8 8l14 14M18 6l-8 6"/></svg>
@@ -121,11 +134,11 @@
   </section>
   </div>
 </div>
-<script src="symbolit.js?v=48"></script>
-<script src="lauta.js?v=48"></script>
-<script src="satunnainen.js?v=48"></script>
-<script src="metsa.js?v=48"></script>
-<script src="peli.js?v=48"></script>
-<script src="porssi.js?v=48"></script>
+<script src="symbolit.js?v=49"></script>
+<script src="lauta.js?v=49"></script>
+<script src="satunnainen.js?v=49"></script>
+<script src="metsa.js?v=49"></script>
+<script src="peli.js?v=49"></script>
+<script src="porssi.js?v=49"></script>
 </body>
 </html>

@@ -32,6 +32,8 @@ const HISTORIA = 40;          // montako vuotta kurssihistoriaa säilytetään
 const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii loppuun)
 const ARVONTA_VALI_MS = 1500; // kallioperän uudelleenarvonnan minimiväli
 const KARTOITUKSIA_MAX = 2200;  // enemmän kuin laudalla on ruutuja
+const TONTIN_HINTA = 100;
+const ruutuOk = (r, k) => Number.isInteger(r) && Number.isInteger(k) && r >= 0 && r < 60 && k >= 0 && k < 36;
 const uusiSiemen = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
 
 function uusiPorssi() {
@@ -90,6 +92,43 @@ export class Pelihuone extends DurableObject {
     return this._kartoitetut;
   }
 
+  // Pelitila: nappulat (pelaajan avain -> {id, nimi, vari, r, k}), tontit ("r,k" -> nappulan id),
+  // vuoro {jarjestys: [avain], nyt, liikkunut}. Nollataan, kun kallioperä arvotaan uudelleen (uusi peli).
+  async peli() {
+    if (!this._peli) this._peli = (await this.ctx.storage.get("peli")) || { nappulat: {}, tontit: {}, vuoro: { jarjestys: [], nyt: 0, liikkunut: false } };
+    return this._peli;
+  }
+  async tallennaPeli() { await this.ctx.storage.put("peli", this._peli); }
+  // Julkinen tila: ei pelaajien avaimia
+  julkinenPeli(g) {
+    const vuorossa = g.nappulat[g.vuoro.jarjestys[g.vuoro.nyt]];
+    return { nappulat: Object.values(g.nappulat), tontit: g.tontit, vuorossa: vuorossa?.id || null, liikkunut: g.vuoro.liikkunut };
+  }
+  yhdistetytAvaimet(paitsi) {
+    return new Set(this.ctx.getWebSockets().filter((w) => w !== paitsi).map((w) => w.deserializeAttachment()?.avain).filter(Boolean));
+  }
+  // Vuoro seuraavalle yhdistetylle pelaajalle (tai pysyy, jos vuorossa oleva on ainoa).
+  // ohitaVain: siirrä vain, jos vuorossa oleva ei ole enää yhteydessä.
+  seuraavaVuoro(g, ohitaVain = false, paitsi) {
+    const j = g.vuoro.jarjestys, paikalla = this.yhdistetytAvaimet(paitsi);
+    if (!j.length) return;
+    if (ohitaVain && paikalla.has(j[g.vuoro.nyt])) return;
+    for (let i = 1; i <= j.length; i++) {
+      const n = (g.vuoro.nyt + i) % j.length;
+      if (paikalla.has(j[n])) { g.vuoro.nyt = n; g.vuoro.liikkunut = false; return; }
+    }
+  }
+  lahetaPeli(g, teksti) { this.lahetaKaikille({ tyyppi: "pelitila", peli: this.julkinenPeli(g), teksti }); }
+  // Toiminto vain omalla vuorolla ja siinä ruudussa, jossa oma nappula seisoo
+  async omaVuoro(p, r, k) {
+    const g = await this.peli(), n = g.nappulat[p.avain];
+    if (!n || g.vuoro.jarjestys[g.vuoro.nyt] !== p.avain) return null;
+    if (r !== undefined && (n.r !== r || n.k !== k)) return null;
+    return g;
+  }
+  // Toiminto tehty: vuoro vaihtuu
+  async toimintoTehty(g, teksti) { this.seuraavaVuoro(g); await this.tallennaPeli(); this.lahetaPeli(g, teksti); }
+
   // Pelaajan varat (raha + malmit) huoneen muistissa, avaimena selaimen pysyvä tunniste.
   async varat(avain) {
     const nimi = "varat:" + avain;
@@ -123,10 +162,54 @@ export class Pelihuone extends DurableObject {
       p.nimi = String(viesti.nimi || "Geologi").slice(0, 24);
       p.hahmo = HAHMOT.includes(viesti.hahmo) ? viesti.hahmo : HAHMOT[0];
       const avain = AVAIN_OK.test(String(viesti.avain)) ? String(viesti.avain) : p.id;
+      p.avain = avain;
       ws.serializeAttachment(p);
       const kp = await this.kalliopera();
+      const g = await this.peli();
+      const oma = g.nappulat[avain];
+      if (oma) { oma.nimi = p.nimi; }
+      this.seuraavaVuoro(g, true); await this.tallennaPeli();
+
       ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen }, kartoitetut: await this.kartoitetut(), varat: await this.varat(avain) }));
+      ws.send(JSON.stringify({ tyyppi: "pelitila", peli: this.julkinenPeli(g), omaId: oma?.id || null }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);
+      this.lahetaPeli(g);
+    } else if (viesti.tyyppi === "aseta" && p.nimi) {
+      // Pelin alussa pelaaja asettaa nappulansa mihin tahansa ruutuun
+      const g = await this.peli(), r = viesti.r, k = viesti.k;
+      if (g.nappulat[p.avain] || !ruutuOk(r, k)) return;
+      const kaytetyt = new Set(Object.values(g.nappulat).map((n) => n.vari));
+      const vari = VARIT.find((v) => !kaytetyt.has(v)) || VARIT[Object.keys(g.nappulat).length % VARIT.length];
+      const n = { id: crypto.randomUUID().slice(0, 8), nimi: p.nimi, vari, r, k };
+      g.nappulat[p.avain] = n;
+      g.vuoro.jarjestys.push(p.avain);
+      if (g.vuoro.jarjestys.length === 1) { g.vuoro.nyt = 0; g.vuoro.liikkunut = false; }
+      this.seuraavaVuoro(g, true);
+      await this.tallennaPeli();
+      ws.send(JSON.stringify({ tyyppi: "pelitila", peli: this.julkinenPeli(g), omaId: n.id }));
+      this.lahetaPeli(g, `${p.nimi} asetti geologinsa laudalle`);
+    } else if (viesti.tyyppi === "siirry" && p.nimi) {
+      // Vuoron alussa yksi askel naapuriruutuun (myös vinottain)
+      const g = await this.omaVuoro(p), r = viesti.r, k = viesti.k;
+      if (!g || g.vuoro.liikkunut || !ruutuOk(r, k)) return;
+      const n = g.nappulat[p.avain];
+      if (Math.max(Math.abs(n.r - r), Math.abs(n.k - k)) !== 1) return;
+      n.r = r; n.k = k; g.vuoro.liikkunut = true;
+      await this.tallennaPeli();
+      this.lahetaPeli(g);
+    } else if (viesti.tyyppi === "lopeta_vuoro" && p.nimi) {
+      const g = await this.omaVuoro(p);
+      if (g) await this.toimintoTehty(g, `${p.nimi} lopetti vuoronsa`);
+    } else if (viesti.tyyppi === "osta_tontti" && p.nimi) {
+      const g = await this.omaVuoro(p, viesti.r, viesti.k), avain = `${viesti.r},${viesti.k}`;
+      if (!g || g.tontit[avain]) return;
+      const v = await this.varat(p.avain);
+      if (v.raha < TONTIN_HINTA) return;
+      v.raha -= TONTIN_HINTA;
+      await this.ctx.storage.put("varat:" + p.avain, v);
+      ws.send(JSON.stringify({ tyyppi: "varat", varat: v }));
+      g.tontit[avain] = g.nappulat[p.avain].id;
+      await this.toimintoTehty(g, `${p.nimi} osti tontin`);
     } else if (viesti.tyyppi === "liiku" && p.nimi) {
       const x = Number(viesti.x), y = Number(viesti.y);
       if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return;
@@ -141,19 +224,27 @@ export class Pelihuone extends DurableObject {
       kp.siemen = viesti.oikea ? 0 : uusiSiemen(); kp.viimeksi = Date.now();
       await this.ctx.storage.put("kalliopera", kp);
       this._kartoitetut = []; await this.ctx.storage.put("kartoitetut", []);
+      this._peli = null; await this.ctx.storage.delete("peli");    // uusi kallioperä = uusi peli
+      const g = await this.peli();
+      this.lahetaKaikille({ tyyppi: "pelitila", peli: this.julkinenPeli(g), omaId: null });
       this.lahetaKaikille({ tyyppi: "kalliopera", siemen: kp.siemen, nimi: p.nimi });
     } else if (viesti.tyyppi === "kartoita" && p.nimi) {
       const r = viesti.r, k = viesti.k;
-      if (!Number.isInteger(r) || !Number.isInteger(k) || r < 0 || r >= 60 || k < 0 || k >= 36) return;
+      if (!ruutuOk(r, k)) return;
+      const g = await this.omaVuoro(p, r, k);
+      if (!g) return;
       const lista = await this.kartoitetut();
       if (lista.length >= KARTOITUKSIA_MAX || lista.some((q) => q.r === r && q.k === k)) return;
       const merkinta = { r, k, nimi: p.nimi };
       lista.push(merkinta);
       await this.ctx.storage.put("kartoitetut", lista);
       this.lahetaKaikille({ tyyppi: "kartoitettu", ...merkinta, vari: p.vari });
+      await this.toimintoTehty(g);
     } else if ((viesti.tyyppi === "malminetsinta" || viesti.tyyppi === "koekairaus") && p.nimi) {
       // Malminetsintä arpoo luvun 0–1, josta jokainen selain päättelee saman malmin ruudun kivilajiosuuksilla
       // (osuus = todennäköisyys). Koekairaus arpoo esiintymän koon: pieni 50 %, keskisuuri 35 %, suuri 15 %.
+      const g = await this.omaVuoro(p, viesti.r, viesti.k);
+      if (!g) return;
       const lista = await this.kartoitetut();
       const q = lista.find((x) => x.r === viesti.r && x.k === viesti.k);
       if (!q) return;                                              // vain kartoitetussa ruudussa
@@ -168,6 +259,7 @@ export class Pelihuone extends DurableObject {
       }
       await this.ctx.storage.put("kartoitetut", lista);
       this.lahetaKaikille({ tyyppi: "ruutupaivitys", tapahtuma: viesti.tyyppi, ruutu: q, nimi: p.nimi });
+      await this.toimintoTehty(g);
     } else if (viesti.tyyppi === "chat" && p.nimi) {
       const teksti = String(viesti.teksti || "").slice(0, 200);
       if (teksti) this.lahetaKaikille({ tyyppi: "chat", nimi: p.nimi, vari: p.vari, teksti });
@@ -177,9 +269,13 @@ export class Pelihuone extends DurableObject {
   async webSocketClose(ws) { this.poistu(ws); }
   async webSocketError(ws) { this.poistu(ws); }
 
-  poistu(ws) {
+  async poistu(ws) {
     const p = ws.deserializeAttachment();
     try { ws.close(1000, "Hei hei"); } catch {}
     if (p && p.nimi) this.lahetaKaikille({ tyyppi: "poistui", id: p.id }, ws);
+    // Poistunut pelaaja ei pidä vuoroa: vuoro siirtyy seuraavalle paikalla olevalle
+    const g = await this.peli(), ennen = g.vuoro.nyt;
+    this.seuraavaVuoro(g, true, ws);
+    if (g.vuoro.nyt !== ennen) { await this.tallennaPeli(); this.lahetaPeli(g); }
   }
 }
