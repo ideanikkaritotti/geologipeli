@@ -217,7 +217,7 @@ ikkuna.addEventListener("pointerdown", (e) => {
   aloitaEle();
 });
 ikkuna.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "mouse") naytaRuutu(ruutuKohdassa(e), e);
+  if (e.pointerType === "mouse") korostaRuutu(ruutuKohdassa(e));   // hiiri vain korostaa, tiedot klikkaamalla
   if (!osoittimet.has(e.pointerId)) return;
   osoittimet.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const r = ikkuna.getBoundingClientRect(), p = [...osoittimet.values()];
@@ -237,7 +237,8 @@ function lopetaOsoitin(e) {
     const ruutu = ruutuKohdassa(e);
     if (ruutu && e.pointerType === "mouse") ruutu.hiiri = true;  // hiirellä saman ruudun klikkaus poistaa valinnan
     valitseRuutu(ruutu);
-    if (e.pointerType !== "mouse") naytaRuutu(ruutu, e, true); // kosketus: tietokortti alareunaan
+    // hiiri: tiedot klikkauskohdan viereen, kosketus: tietokortti alareunaan; pysyy kunnes klikataan muualle
+    naytaRuutu(valittuRuutu, { clientX: e.clientX, clientY: e.clientY }, e.pointerType === "mouse" ? "hiiri" : true);
   }
   if (osoittimet.size) aloitaEle(); else ele = null;
 }
@@ -300,15 +301,24 @@ const KIVILAJIN_MALMI = {
 // Ruudun kivilajirivillä näytetään sen malmi: kivilajin osuus = todennäköisyys löytää kyseistä malmia
 const malmiKivelle = (nimi) => MALMIT.find((m) => m.id === KIVILAJIN_MALMI[nimi]);
 
-function naytaRuutu(ruutu, e, kiinnita = false) {
-  const kor = $("korostus"), tieto = $("ruututieto");
-  if (kiinnitettyRuutu && !kiinnita) return; // kosketuksen tietokortti pysyy, kunnes napautetaan muualle
-  tieto.classList.toggle("kiinnitetty", kiinnita);
-  kiinnitettyRuutu = kiinnita ? ruutu : null;
-  if (!ruutu) { kor.style.display = "none"; tieto.hidden = true; return; }
+// Hiiren alla olevan ruudun reunus (ilman tietoja)
+function korostaRuutu(ruutu) {
+  const kor = $("korostus");
+  if (!ruutu) { kor.style.display = "none"; return; }
   kor.style.display = "block";
   kor.style.left = REUNA + ruutu.k * RUUTU + "px"; kor.style.top = REUNA + ruutu.r * RUUTU + "px";
   kor.style.width = kor.style.height = RUUTU + "px";
+}
+// Ruudun tiedot. kiinnita: true = kortti alareunaan (kosketus), "hiiri" = klikkauskohdan viereen.
+let kiinnitysTapa = null, kiinnitysKohta = null;
+function naytaRuutu(ruutu, e, kiinnita = true) {
+  const tieto = $("ruututieto");
+  if (e) kiinnitysKohta = e; else e = kiinnitysKohta;
+  if (kiinnita === null) kiinnita = kiinnitysTapa || true;           // uudelleenpiirto samalla tavalla
+  kiinnitysTapa = kiinnita;
+  tieto.classList.toggle("kiinnitetty", kiinnita === true);
+  kiinnitettyRuutu = ruutu;
+  if (!ruutu) { tieto.hidden = true; return; }
   tieto.hidden = false;
   const osat = koostumus(ruutu.r, ruutu.k), avain = `${ruutu.r},${ruutu.k}`;
   const puistoHtml = onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(avain);
@@ -326,7 +336,7 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
     `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("")
     + (kartoitetut.has(avain) ? `<div class="kartoittaja">🔍 Kartoittanut ${kartoitetut.get(avain).nimi.replace(/[<>&]/g, "")}</div>` : "");
-  if (kiinnita) {
+  if (kiinnita === true) {
     if (NAYTA_GEOLOGIT) tieto.insertAdjacentHTML("beforeend", `<button id="siirratanne">Siirrä geologi tähän</button>`);
     if (NAYTA_GEOLOGIT) $("siirratanne").onclick = () => { siirraGeologi(ruutu); naytaRuutu(null, null, true); };
     tieto.style.left = tieto.style.top = "";
@@ -337,7 +347,7 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
   tieto.style.left = Math.min(x, r.width - tieto.offsetWidth - 8) + "px";
   tieto.style.top = Math.min(y, r.height - tieto.offsetHeight - 8) + "px";
 }
-ikkuna.addEventListener("pointerleave", () => naytaRuutu(null));
+ikkuna.addEventListener("pointerleave", () => korostaRuutu(null));
 
 // --- Pallonapit ja kelluvat paneelit ---
 function asetaPaneeli(id, auki) {
@@ -529,7 +539,7 @@ function paivitaMetsa() {
   metsaAjastin = requestAnimationFrame(() => {
     piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa);
     paivitaPalkki();
-    if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, true);
+    if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, null);
   });
 }
 function valitseRuutu(ruutu) {
