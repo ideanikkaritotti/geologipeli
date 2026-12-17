@@ -65,6 +65,11 @@ function kasitteleViesti(v) {
       $("pelaajakerros").innerHTML = "";
       v.pelaajat.forEach(lisaaPelaaja);
       if (v.porssi) asetaPorssi(v.porssi, v.kourut);
+      asetaKalliopera(v.kalliopera?.siemen ?? 0);
+      break;
+    case "kalliopera":
+      asetaKalliopera(v.siemen);
+      chatRivi(null, v.siemen ? `${v.nimi} arpoi uuden kallioperän (kartta #${v.siemen})` : `${v.nimi} vaihtoi laudaksi oikean Suomen kallioperän`);
       break;
     case "vuosi": vuodenvaihde(v); chatRivi(null, `Vuosi ${v.porssi.vuosi} alkoi – pörssikurssit päivittyivät`); break;
     case "liittyi": lisaaPelaaja(v.pelaaja); chatRivi(null, `${v.pelaaja.nimi} liittyi peliin`); break;
@@ -145,6 +150,7 @@ function paivitaNakyma() {
   kartta.style.setProperty("--kaanto", 1 / nakyma.z); // hahmot pysyvät samankokoisina zoomista riippumatta
 }
 function sovitaKartta() {
+  if (!karttaData) return;                                   // lauta ei ole vielä piirretty
   const tee = () => {
     const r = ikkuna.getBoundingClientRect();
     nakyma.z = Math.min(r.width / kuva.width, r.height / kuva.height);
@@ -227,7 +233,7 @@ function siirraGeologi(ruutu) {
 // --- Lautaruudukko ---
 let lauta = null;
 function ruutuKohdassa(e) {
-  if (!lauta) return null;
+  if (!karttaData) return null;
   const r = ikkuna.getBoundingClientRect();
   const px = (e.clientX - r.left - nakyma.x) / nakyma.z - REUNA;
   const py = (e.clientY - r.top - nakyma.y) / nakyma.z - REUNA;
@@ -335,13 +341,48 @@ document.querySelectorAll(".paneeli .sulje").forEach((n) => n.addEventListener("
 
 window.addEventListener("resize", () => { if (!$("peli").hidden) sovitaKartta(); });
 
-Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json"].map((f) => fetch(f + "?v=35").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot]) => {
-  lauta = data; kivitiedot = kivet; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
+// Lauta piirretään vasta, kun palvelin kertoo huoneen kallioperän siemenen (ks. asetaKalliopera).
+let maski = null, oikeatKivitiedot = null, vesikerros = null;
+Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "maski.json"].map((f) => fetch(f + "?v=36").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, mask]) => {
+  // Kvartsiitti piirretään violettina (turkoosi sekoittuisi järviin), selite samaan sävyyn
+  kivet.yksikot.find((y) => y.nimi === "Kvartsiitti").vari = "#8a84aa";
+  lauta = data; oikeatKivitiedot = kivet; maski = mask; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
-  await piirraLauta(kuva, data);
-  karttaData = data; rakennaSelite(); paivitaKorostus();
+  vesikerros = await lataaKuva("vesikerros.webp?v=36");
   kaynnista();
 });
+
+// --- Kallioperän arvonta: siemen 0 = oikea Suomen kallioperä, muut = arvottu (satunnainen.js) ---
+let nykyinenSiemen = null, oikeaPohja = null;
+async function asetaKalliopera(siemen) {
+  if (siemen === nykyinenSiemen || !lauta) return;
+  nykyinenSiemen = siemen;
+  const eka = !karttaData;
+  $("karttanimi").textContent = "Arvotaan…";
+  $("arvonappi").disabled = true;
+  await new Promise((ok) => setTimeout(ok, 40));            // anna selaimen piirtää tila ensin
+  let pohja, tiedot;
+  if (siemen === 0) {
+    oikeaPohja = oikeaPohja || await lataaKuva("pohjakartta.webp");
+    pohja = oikeaPohja; tiedot = oikeatKivitiedot;
+  } else {
+    const kp = arvoKalliopera(siemen, maski);
+    tiedot = kivitiedotKalliopera(kp, oikeatKivitiedot.yksikot, lauta.pieni);
+    pohja = piirraKalliopera(kp, tiedot.yksikot, vesikerros, KM, siemen);
+  }
+  if (siemen !== nykyinenSiemen) return;                    // uudempi arvonta ehti väliin
+  kivitiedot = tiedot; pohjakuva = pohja;
+  await piirraLauta(kuva, lauta, pohja);
+  karttaData = lauta;
+  if (eka) sovitaKartta();
+  rakennaSelite(); paivitaKorostus();
+  if (kiinnitettyRuutu) naytaRuutu(null, null, true);
+  $("karttanimi").textContent = siemen ? `Kartta #${siemen}` : "Oikea Suomen kallioperä";
+  $("arvonappi").disabled = false;
+  $("oikeanappi").hidden = siemen === 0;
+}
+$("arvonappi").addEventListener("click", () => { if (ws?.readyState === 1) ws.send(JSON.stringify({ tyyppi: "arvo_kalliopera" })); });
+$("oikeanappi").addEventListener("click", () => { if (ws?.readyState === 1) ws.send(JSON.stringify({ tyyppi: "arvo_kalliopera", oikea: true })); });
 
 // Kansallispuistoruudut: malminetsintä ja kaivokset näissä laskevat asukkaiden tyytyväisyyttä
 const puistoRuudussa = new Map();
@@ -365,7 +406,6 @@ function koostumus(r, k) {
 // korostavat pysyvästi kaikkien niiden kivilajien alueet, joista malmia voi löytyä.
 // Korostuksen ajaksi muut merkinnät (puistot, kaupungit, kraatterit) piilotetaan.
 let pohjakuva = null, karttaData = null, hoverKivi = -1;
-lataaKuva("pohjakartta.webp").then((k) => { pohjakuva = k; paivitaKorostus(); });
 const valitutMalmit = new Set(JSON.parse(localStorage.getItem("malmisuodatin") || "[]").filter((id) => MALMIT.some((m) => m.id === id)));
 const kivilajinMalmi = (i) => MALMIT.find((m) => m.id === KIVILAJIN_MALMI[kivitiedot.yksikot[i].nimi]);
 const kivilajiLaudalla = (i) => kivitiedot.kivikartta.some((rivi) => rivi.includes(String.fromCharCode(97 + i)));

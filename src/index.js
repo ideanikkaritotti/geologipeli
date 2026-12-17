@@ -28,6 +28,8 @@ const RIVIT = KOURUT.length - 1;
 const MALMIHINNAT = { kulta: 1200, nico: 420, cr: 260, cuzn: 300, li: 340, fosfaatti: 150, fev: 110, teoll: 70, kivi: 40 };
 const HISTORIA = 40;          // montako vuotta kurssihistoriaa säilytetään
 const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii loppuun)
+const ARVONTA_VALI_MS = 1500; // kallioperän uudelleenarvonnan minimiväli
+const uusiSiemen = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
 
 function uusiPorssi() {
   return { vuosi: 1, hinnat: Object.fromEntries(Object.entries(MALMIHINNAT).map(([id, h]) => [id, [h]])), viimeksi: 0 };
@@ -69,6 +71,16 @@ export class Pelihuone extends DurableObject {
     this.lahetaKaikille({ tyyppi: "vuosi", porssi: pr, polut, muutokset, kourut: KOURUT });
   }
 
+  // Huoneen kallioperä: siemen, josta selain arpoo laudan (0 = oikea Suomen kallioperä).
+  // Uusi huone saa aina uuden satunnaisen kallioperän.
+  async kalliopera() {
+    if (!this._kalliopera) {
+      this._kalliopera = await this.ctx.storage.get("kalliopera");
+      if (!this._kalliopera) { this._kalliopera = { siemen: uusiSiemen(), viimeksi: 0 }; await this.ctx.storage.put("kalliopera", this._kalliopera); }
+    }
+    return this._kalliopera;
+  }
+
   pelaajat() {
     return this.ctx.getWebSockets()
       .map((ws) => ws.deserializeAttachment())
@@ -93,7 +105,8 @@ export class Pelihuone extends DurableObject {
       p.nimi = String(viesti.nimi || "Geologi").slice(0, 24);
       p.hahmo = HAHMOT.includes(viesti.hahmo) ? viesti.hahmo : HAHMOT[0];
       ws.serializeAttachment(p);
-      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT }));
+      const kp = await this.kalliopera();
+      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen } }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);
     } else if (viesti.tyyppi === "liiku" && p.nimi) {
       const x = Number(viesti.x), y = Number(viesti.y);
@@ -103,6 +116,12 @@ export class Pelihuone extends DurableObject {
       this.lahetaKaikille({ tyyppi: "liikkui", id: p.id, x, y });
     } else if (viesti.tyyppi === "vuosi" && p.nimi) {
       await this.vaihdaVuosi();
+    } else if (viesti.tyyppi === "arvo_kalliopera" && p.nimi) {
+      const kp = await this.kalliopera();
+      if (Date.now() - kp.viimeksi < ARVONTA_VALI_MS) return;
+      kp.siemen = viesti.oikea ? 0 : uusiSiemen(); kp.viimeksi = Date.now();
+      await this.ctx.storage.put("kalliopera", kp);
+      this.lahetaKaikille({ tyyppi: "kalliopera", siemen: kp.siemen, nimi: p.nimi });
     } else if (viesti.tyyppi === "chat" && p.nimi) {
       const teksti = String(viesti.teksti || "").slice(0, 200);
       if (teksti) this.lahetaKaikille({ tyyppi: "chat", nimi: p.nimi, vari: p.vari, teksti });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Geologipeli</title>
-<link rel="stylesheet" href="tyyli.css?v=35">
+<link rel="stylesheet" href="tyyli.css?v=36">
 </head>
 <body>
 <div id="liittyminen">
@@ -71,6 +71,7 @@
   </section>
   <section class="paneeli" id="paneeli-kivet" hidden>
     <header>Kallioperä <button class="sulje" aria-label="Sulje">×</button></header>
+    <div id="arvonta"><button id="arvonappi" type="button">🎲 Arvo uusi kallioperä</button><span id="karttanimi"></span><button id="oikeanappi" type="button" class="linkkinappi" hidden>Näytä oikea Suomi</button></div>
     <p class="vihje">Ruksita malmi tai osoita kivilajia nähdäksesi alueet kartalla.</p>
     <ul id="selitelista"></ul>
     <button id="malmityhjenna" type="button">Tyhjennä valinnat</button>
@@ -83,13 +84,15 @@
   <section class="paneeli" id="paneeli-ohje" hidden>
     <header>Ohje <button class="sulje" aria-label="Sulje">×</button></header>
     <p>Vieritä tai nipistä kahdella sormella zoomataksesi ja raahaa siirtääksesi karttaa. Vie hiiri ruudun päälle tai napauta ruutua nähdäksesi sen kallioperän ja mitä sieltä voi löytää. Kallioperälaatikossa voit ruksittaa malmeja, jolloin kartta korostaa kivilajit, joista niitä voi löytyä.</p>
+    <p>Joka pelihuone saa oman arvotun kallioperän. Pohja on enimmäkseen rakennuskiveä (idässä ja pohjoisessa pohjagneissiä, lännessä granodioriittia), malmikivet voivat olla missä päin tahansa. Kallioperälaatikon nopalla voi arpoa uuden laudan koko huoneelle.</p>
     <p>Kaverit pääsevät samaan peliin samalla linkillä.</p>
     <p>Pörssissä malmien hinnat muuttuvat joka vuodenvaihteessa: jokaiselle malmille pudotetaan pallo Galtonin laudalle, ja kouru ratkaisee muutoksen. Keskimmäiset kourut ovat todennäköisimpiä.</p>
   </section>
   </div>
 </div>
-<script src="lauta.js?v=35"></script>
-<script src="peli.js?v=35"></script>
-<script src="porssi.js?v=35"></script>
+<script src="lauta.js?v=36"></script>
+<script src="satunnainen.js?v=36"></script>
+<script src="peli.js?v=36"></script>
+<script src="porssi.js?v=36"></script>
 </body>
 </html>
