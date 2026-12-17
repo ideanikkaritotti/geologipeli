@@ -36,8 +36,9 @@ function lataaKuva(src) {
 // --- Pääfunktio ---
 // Pohjakartta (kallioperä kuvitettuna) on valmiiksi piirretty kuva, ks. tyokalut/tee_pohjakartta.py.
 // Sen päälle piirretään kaupungit, ruudukko ja kehys.
-async function piirraLauta(canvas, data) {
-  const pohja = await lataaKuva("pohjakartta.webp");
+// pohja: valmis kallioperäkuva (arvottu kallioperä canvasina); oletuksena oikea pohjakartta.webp
+async function piirraLauta(canvas, data, pohja) {
+  pohja = pohja || await lataaKuva("pohjakartta.webp");
   RUUTU = data.pieni * KM;
   const W = data.km.leveys * KM, H = data.km.korkeus * KM;
   canvas.width = W + 2 * REUNA; canvas.height = H + 2 * REUNA;
