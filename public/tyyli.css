@@ -132,7 +132,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 @media (max-width: 600px) {
   #pallot { top: 10px; right: 10px; gap: 8px; }
   .pallo-nappi { width: 42px; height: 42px; }
-  #paneelit { top: calc(var(--ylaosa, 42px) + 18px); left: 10px; right: 62px; width: auto; bottom: auto; max-height: calc(100% - var(--ylaosa, 42px) - 86px); }
+  #paneelit { top: 10px; left: calc(var(--vasenleveys, 80px) + 16px); right: 60px; width: auto; bottom: auto; max-height: calc(100% - 80px); }
   .paneeli { font-size: .85rem; }
   #paneeli-chat { height: 240px; }
   #tilapilleri { font-size: .75rem; padding: .25rem .65rem; }
@@ -187,14 +187,14 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 /* --- Symbolit ja resurssipalkki --- */
 .symboli { display: inline-block; vertical-align: middle; filter: drop-shadow(0 1px 1px #0006); }
 #selitelista li.malmiryhma label .symboli { width: 20px; height: 20px; flex: none; }
-#vasenyla { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 4; max-width: calc(100% - 84px); }
-#resurssipalkki { display: flex; align-items: center; gap: 2px; padding: 4px 10px 4px 6px; border-radius: 14px;
-  background: linear-gradient(180deg, rgba(58, 42, 28, .88), rgba(34, 24, 16, .88)); border: 1px solid #c9a06a66;
+#vasenyla { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 4; max-height: calc(100% - 24px); }
+#resurssipalkki { display: flex; flex-direction: column; align-items: stretch; gap: 1px; padding: 6px 8px; border-radius: 14px;
+  background: linear-gradient(90deg, rgba(58, 42, 28, .9), rgba(34, 24, 16, .9)); border: 1px solid #c9a06a66;
   box-shadow: 0 4px 16px #0006, inset 0 1px 0 #ffffff1a; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: var(--teksti); }
-.resurssi { display: flex; align-items: center; gap: 3px; padding: 2px 6px 2px 2px; border-radius: 9px; cursor: default; }
-.resurssi .symboli { width: 32px; height: 32px; }
-.resurssi b { font-size: .95rem; font-variant-numeric: tabular-nums; min-width: 1ch; text-shadow: 0 1px 2px #000a; }
-.resurssi.raha { padding-right: 12px; margin-right: 4px; border-right: 1px solid #c9a06a44; border-radius: 0; }
+.resurssi { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border-radius: 9px; cursor: default; }
+.resurssi .symboli { width: 32px; height: 32px; flex: none; }
+.resurssi b { margin-left: auto; font-size: .95rem; font-variant-numeric: tabular-nums; min-width: 1ch; text-align: right; text-shadow: 0 1px 2px #000a; }
+.resurssi.raha { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid #c9a06a44; border-radius: 9px 9px 0 0; }
 .resurssi.raha b { color: #ffd98a; }
 .resurssi.tyhja b { opacity: .45; }
 .resurssi.tyhja .symboli { opacity: .8; }
@@ -202,10 +202,10 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 @keyframes nousi { 0% { background: #6cc46c88; } 100% { background: transparent; } }
 @keyframes laski { 0% { background: #e0604a88; } 100% { background: transparent; } }
 @media (max-width: 760px) {
-  #vasenyla { top: 10px; left: 10px; gap: 6px; max-width: calc(100% - 66px); }
-  #resurssipalkki { display: grid; grid-template-columns: repeat(5, auto); gap: 0 2px; padding: 3px 6px; }
-  .resurssi { padding: 1px 4px 1px 1px; }
+  #vasenyla { top: 10px; left: 10px; gap: 6px; }
+  #resurssipalkki { padding: 4px 5px; border-radius: 12px; }
+  .resurssi { gap: 3px; padding: 1px 4px 1px 1px; }
   .resurssi .symboli { width: 24px; height: 24px; }
   .resurssi b { font-size: .78rem; }
-  .resurssi.raha { grid-column: 1 / -1; border-right: 0; margin: 0; padding-right: 4px; }
+  .resurssi.raha { padding-bottom: 4px; margin-bottom: 2px; }
 }
