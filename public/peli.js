@@ -519,14 +519,15 @@ metsakangas.style.left = metsakangas.style.top = REUNA + "px";
 function avoimetRuudut() {
   return new Set(kartoitetut.keys());
 }
+let ilmanMetsaa = localStorage.getItem("ilmanMetsaa") === "1";   // tarkastelutila (vain omassa selaimessa)
 function onAvoin(r, k) {
-  return kartoitetut.has(`${r},${k}`);
+  return ilmanMetsaa || kartoitetut.has(`${r},${k}`);
 }
 function paivitaMetsa() {
   if (!karttaData || !vesikerros) return;
   cancelAnimationFrame(metsaAjastin);                              // useampi muutos kerralla -> yksi piirto
   metsaAjastin = requestAnimationFrame(() => {
-    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut());
+    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa);
     paivitaPalkki();
     if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, true);
   });
@@ -557,4 +558,12 @@ $("kartoitanappi").addEventListener("click", () => {
   if (!r || onAvoin(r.r, r.k) || ws?.readyState !== 1) return;
   ws.send(JSON.stringify({ tyyppi: "kartoita", r: r.r, k: r.k }));
   $("kartoitanappi").disabled = true;
+});
+
+// Tarkastelutila: kartta ilman metsää, jotta kallioperän arvontaa voi katsoa kokonaan
+$("ilmanmetsaa").checked = ilmanMetsaa;
+$("ilmanmetsaa").addEventListener("change", (e) => {
+  ilmanMetsaa = e.target.checked;
+  localStorage.setItem("ilmanMetsaa", ilmanMetsaa ? "1" : "0");
+  paivitaMetsa();
 });

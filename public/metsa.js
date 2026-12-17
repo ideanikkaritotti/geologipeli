@@ -102,11 +102,17 @@ function alfaKankaalle(alfa, L, K, rgb) {
 
 let _metsaKuvio = null, _metsaVaihtelu = null;
 // Piirtää metsäkerroksen. avoimet: Set "r,k" kartoitetuista ruuduista.
-function piirraMetsa(canvas, data, vesikerros, avoimet) {
+function piirraMetsa(canvas, data, vesikerros, avoimet, ilmanMetsaa = false) {
   const W = data.km.leveys * KM, H = data.km.korkeus * KM, L = data.km.leveys, K = data.km.korkeus;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const c = canvas.getContext("2d");
   c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H);
+  if (ilmanMetsaa) {                                                // tarkastelutila: koko kallioperä näkyvissä
+    piirraRuudukko(c, data);
+    piirraTiet(c, (data.tiet || []).filter((t) => t.tyyppi === "laiva"));
+    piirraKaupungit(c, data);
+    return;
+  }
   _metsaKuvio = _metsaKuvio || c.createPattern(metsaKuvio(), "repeat");
   c.fillStyle = _metsaKuvio; c.fillRect(0, 0, W, H);
   if (!_metsaVaihtelu) {                                            // laajat tummemmat kuusikot ja vaaleammat suot

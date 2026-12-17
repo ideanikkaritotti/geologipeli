@@ -245,3 +245,6 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .tp-napit { justify-content: space-between; }
   .toiminto { flex: 1; width: auto; }
 }
+.metsavalinta { margin: 0 0 .35rem; font-weight: 500; }
+.metsavalinta small { color: inherit; opacity: .6; }
+.metsavalinta input { margin: 0; accent-color: #d98a3a; }
