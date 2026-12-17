@@ -187,7 +187,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 /* --- Symbolit ja resurssipalkki --- */
 .symboli { display: inline-block; vertical-align: middle; filter: drop-shadow(0 1px 1px #0006); }
 #selitelista li.malmiryhma label .symboli { width: 20px; height: 20px; flex: none; }
-#vasenyla { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 4; max-height: calc(100% - 24px); }
+#vasenyla { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 4; max-height: calc(100% - 150px); }  /* tilaa toimintopalkille alhaalla */
 #resurssipalkki { display: flex; flex-direction: column; align-items: stretch; gap: 1px; padding: 6px 8px; border-radius: 14px;
   background: linear-gradient(90deg, rgba(58, 42, 28, .9), rgba(34, 24, 16, .9)); border: 1px solid #c9a06a66;
   box-shadow: 0 4px 16px #0006, inset 0 1px 0 #ffffff1a; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: var(--teksti); }
@@ -208,4 +208,37 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .resurssi .symboli { width: 24px; height: 24px; }
   .resurssi b { font-size: .78rem; }
   .resurssi.raha { padding-bottom: 4px; margin-bottom: 2px; }
+}
+
+/* --- Metsäpeite, ruudun valinta ja toimintopalkki --- */
+#metsakerros { position: absolute; pointer-events: none; }
+#valinta { position: absolute; display: none; pointer-events: none; border: 3px solid #ffd98a; border-radius: 5px;
+  box-shadow: 0 0 0 2px #2a2118cc, 0 0 18px #ffd98a88, inset 0 0 0 2px #2a211888; animation: valintasyke 1.6s ease-in-out infinite; }
+@keyframes valintasyke { 50% { box-shadow: 0 0 0 2px #2a2118cc, 0 0 28px #ffd98acc, inset 0 0 0 2px #2a211888; } }
+.metsatieto { color: #b9d39a; line-height: 1.45; }
+.metsatieto i { color: var(--teksti); opacity: .75; }
+.kartoittaja { margin-top: .35rem; padding-top: .3rem; border-top: 1px solid var(--lasireuna); opacity: .8; }
+
+#toimintopalkki { position: absolute; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 4; padding: 8px 10px 10px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(58, 42, 28, .92), rgba(34, 24, 16, .92)); border: 1px solid #c9a06a66; color: var(--teksti);
+  box-shadow: 0 4px 16px #0006, inset 0 1px 0 #ffffff1a, inset 0 0 0 3px #2a211855; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.tp-otsikko { display: flex; gap: .35rem; align-items: baseline; font-size: .82rem; margin: 0 2px 7px; white-space: nowrap; }
+.tp-otsikko b { font-family: Georgia, serif; letter-spacing: .02em; }
+#tptila { opacity: .75; }
+.tp-napit { display: flex; gap: 7px; }
+.toiminto { width: 74px; padding: 5px 3px 4px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: linear-gradient(180deg, #f2e6c6, #dcc89c); color: #2a2118; border: 2px solid #2a2118; box-shadow: 0 2px 0 #1a120b, inset 0 1px 0 #fff8;
+  font-size: .68rem; font-weight: 700; line-height: 1.1; text-align: center; transition: transform .1s, filter .1s; }
+.toiminto:hover:not(:disabled) { background: linear-gradient(180deg, #fff3d4, #ead6a6); transform: translateY(-1px); }
+.toiminto:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #1a120b; }
+.toiminto:disabled { cursor: default; filter: grayscale(.85) brightness(.62); }
+.toiminto svg { width: 36px; height: 36px; stroke: #2a2118; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.toiminto .kerros1 { fill: #c75a45; } .toiminto .kerros2 { fill: #8daa5b; } .toiminto .torni { fill: #8a8f96; }
+.toiminto .linssi { fill: #bfe3ea; fill-opacity: .85; stroke-width: 2.4; } .toiminto .varsi { stroke-width: 4; stroke: #6b3d22; } .toiminto .kiilto { stroke: #fff; fill: none; }
+#toimintopalkki:not(.valittu) .tp-napit { opacity: .8; }
+#ruututieto.kiinnitetty { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 112px); }
+@media (max-width: 600px) {
+  #toimintopalkki { left: 10px; right: 10px; padding: 6px 8px 8px; }
+  .tp-napit { justify-content: space-between; }
+  .toiminto { flex: 1; width: auto; }
 }

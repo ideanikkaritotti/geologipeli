@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Geologipeli</title>
-<link rel="stylesheet" href="tyyli.css?v=41">
+<link rel="stylesheet" href="tyyli.css?v=42">
 </head>
 <body>
 <div id="liittyminen">
@@ -25,7 +25,9 @@
     <div id="kartta">
       <canvas id="karttakuva" aria-label="Suomen kallioperä lautapelikarttana"></canvas>
       <canvas id="kivikerros" hidden></canvas>
+      <canvas id="metsakerros"></canvas>
       <div id="korostus"></div>
+      <div id="valinta"></div>
       <div id="pelaajakerros"></div>
     </div>
   </div>
@@ -40,6 +42,25 @@
     <div id="tilapilleri"><span id="tilavalo"></span><span>Huone <b id="huonenimi"></b></span><span id="tila">Yhdistetään…</span></div>
   </div>
   <div id="ruututieto" hidden></div>
+
+  <!-- Toimintopalkki: valitun ruudun toiminnot vasemmassa alanurkassa -->
+  <div id="toimintopalkki">
+    <div class="tp-otsikko"><b id="tpruutu">Valitse ruutu kartalta</b><span id="tptila"></span></div>
+    <div class="tp-napit">
+      <button id="kartoitanappi" class="toiminto" type="button" disabled title="Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille">
+        <svg viewBox="0 0 40 40"><path class="kerros1" d="M3 30l9-5 8 3 8-4 9 4v7H3z"/><path class="kerros2" d="M3 24l9-5 8 3 8-4 9 4v6l-9-4-8 4-8-3-9 5z"/><circle class="linssi" cx="23" cy="13" r="7"/><path class="varsi" d="M18 18l-6 6"/><path class="kiilto" d="M20 10a4 4 0 0 1 4-1.5"/></svg>
+        <span>Kartoita kallioperä</span>
+      </button>
+      <button class="toiminto" type="button" disabled title="Tulossa">
+        <svg viewBox="0 0 40 40"><path class="kerros1" d="M3 28h34v9H3z"/><path class="torni" d="M15 4h10l-2 6h-6zM17 10h6v8h-6z"/><path class="varsi" d="M20 18v14"/><path class="kiilto" d="M11 28l4-4M29 28l-4-4"/></svg>
+        <span>Koekairaus</span>
+      </button>
+      <button class="toiminto" type="button" disabled title="Tulossa">
+        <svg viewBox="0 0 40 40"><path class="kerros1" d="M3 26l10-8 6 4 6-6 12 10v11H3z"/><path class="torni" d="M15 37v-9a5 5 0 0 1 10 0v9z"/><path class="varsi" d="M8 8l14 14M18 6l-8 6"/></svg>
+        <span>Perusta kaivos</span>
+      </button>
+    </div>
+  </div>
 
   <nav id="pallot" aria-label="Paneelit">
     <button class="pallo-nappi" data-paneeli="paneeli-geologit" title="Geologit" aria-label="Geologit">
@@ -87,16 +108,18 @@
   <section class="paneeli" id="paneeli-ohje" hidden>
     <header>Ohje <button class="sulje" aria-label="Sulje">×</button></header>
     <p>Vieritä tai nipistä kahdella sormella zoomataksesi ja raahaa siirtääksesi karttaa. Vie hiiri ruudun päälle tai napauta ruutua nähdäksesi sen kallioperän ja mitä sieltä voi löytää. Kallioperälaatikossa voit ruksittaa malmeja, jolloin kartta korostaa kivilajit, joista niitä voi löytyä.</p>
+    <p>Suomi on metsän peitossa: näkyvissä ovat vain kaupungit ja niitä yhdistävät tiet. Valitse ruutu kartalta ja paina vasemman alanurkan palkista <b>Kartoita kallioperä</b>, niin ruudun kallioperä paljastuu kaikille pelaajille.</p>
     <p>Joka pelihuone saa oman arvotun kallioperän. Pohja on enimmäkseen rakennuskiveä (idässä ja pohjoisessa pohjagneissiä, lännessä granodioriittia), malmikivet voivat olla missä päin tahansa. Kallioperälaatikon nopalla voi arpoa uuden laudan koko huoneelle.</p>
     <p>Kaverit pääsevät samaan peliin samalla linkillä.</p>
     <p>Pörssissä malmien hinnat muuttuvat joka vuodenvaihteessa: jokaiselle malmille pudotetaan pallo Galtonin laudalle, ja kouru ratkaisee muutoksen. Keskimmäiset kourut ovat todennäköisimpiä.</p>
   </section>
   </div>
 </div>
-<script src="symbolit.js?v=41"></script>
-<script src="lauta.js?v=41"></script>
-<script src="satunnainen.js?v=41"></script>
-<script src="peli.js?v=41"></script>
-<script src="porssi.js?v=41"></script>
+<script src="symbolit.js?v=42"></script>
+<script src="lauta.js?v=42"></script>
+<script src="satunnainen.js?v=42"></script>
+<script src="metsa.js?v=42"></script>
+<script src="peli.js?v=42"></script>
+<script src="porssi.js?v=42"></script>
 </body>
 </html>

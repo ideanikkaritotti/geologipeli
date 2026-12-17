@@ -72,11 +72,14 @@ function kasitteleViesti(v) {
       $("pelaajakerros").innerHTML = "";
       v.pelaajat.forEach(lisaaPelaaja);
       if (v.porssi) asetaPorssi(v.porssi, v.kourut);
+      kartoitetut = new Map((v.kartoitetut || []).map((q) => [`${q.r},${q.k}`, q]));
       asetaKalliopera(v.kalliopera?.siemen ?? 0);
+      paivitaMetsa();
       if (v.varat) asetaVarat(v.varat);
       break;
     case "varat": asetaVarat(v.varat); break;
     case "kalliopera":
+      kartoitetut = new Map();                                     // uusi kallioperä = uusi metsä
       asetaKalliopera(v.siemen);
       chatRivi(null, v.siemen ? `${v.nimi} arpoi uuden kallioperän (kartta #${v.siemen})` : `${v.nimi} vaihtoi laudaksi oikean Suomen kallioperän`);
       break;
@@ -93,6 +96,12 @@ function kasitteleViesti(v) {
       break;
     }
     case "chat": chatRivi(v, v.teksti); break;
+    case "kartoitettu": {
+      kartoitetut.set(`${v.r},${v.k}`, v);
+      paivitaMetsa();
+      if (lauta) chatRivi(null, `${v.nimi} kartoitti ruudun ${ruudunNimi(v.r, v.k)} kallioperän`);
+      break;
+    }
   }
   paivitaLista();
 }
@@ -226,8 +235,9 @@ function lopetaOsoitin(e) {
   const napautus = e.type === "pointerup" && !ele.liikkui && osoittimet.size === 0 && performance.now() - ele.alku < 600;
   if (napautus) {
     const ruutu = ruutuKohdassa(e);
-    if (e.pointerType === "mouse") { if (NAYTA_GEOLOGIT) siirraGeologi(ruutu); }
-    else naytaRuutu(ruutu, e, true); // kosketus: tietokortti, josta voi siirtää geologin
+    if (ruutu && e.pointerType === "mouse") ruutu.hiiri = true;  // hiirellä saman ruudun klikkaus poistaa valinnan
+    valitseRuutu(ruutu);
+    if (e.pointerType !== "mouse") naytaRuutu(ruutu, e, true); // kosketus: tietokortti alareunaan
   }
   if (osoittimet.size) aloitaEle(); else ele = null;
 }
@@ -313,15 +323,20 @@ function naytaRuutu(ruutu, e, kiinnita = false) {
   kor.style.left = REUNA + ruutu.k * RUUTU + "px"; kor.style.top = REUNA + ruutu.r * RUUTU + "px";
   kor.style.width = kor.style.height = RUUTU + "px";
   tieto.hidden = false;
-  const osat = koostumus(ruutu.r, ruutu.k);
-  tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
+  const osat = koostumus(ruutu.r, ruutu.k), avain = `${ruutu.r},${ruutu.k}`;
+  const puistoHtml = onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(avain);
+      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "";
+  if (!onAvoin(ruutu.r, ruutu.k)) {
+    tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>`
+      + `<div class="metsatieto">🌲 Metsää. Kallioperä on tuntematon.<br><i>Valitse ruutu ja kartoita sen kallioperä.</i></div>` + puistoHtml;
+  } else tieto.innerHTML = `<div class="ruutuotsikko">Ruutu ${ruudunNimi(ruutu.r, ruutu.k)}</div>` + osat.map(([t, p]) =>
     `<div class="kivirivi"><i style="background:${t.vari}"></i><span>${t.nimi}</span><span class="palkki"><span style="width:${p}%;background:${t.vari}"></span></span><b>${p} %</b></div>`).join("")
     + malmiHtml(osat)
-    + (onKansallispuisto(ruutu.r, ruutu.k) ? (() => { const pu = puistoRuudussa.get(`${ruutu.r},${ruutu.k}`);
-      return `<div class="kraatteritieto puisto"><b>🌲 ${pu.nimi}</b><br>${String(pu.ala).replace(".", ",")} km² · perustettu ${pu.perustettu}<br><i>Malminetsintä ja kaivokset laskevat<br>asukkaiden tyytyväisyyttä.</i></div>`; })() : "")
+    + puistoHtml
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
-    `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("");
+    `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("")
+    + (kartoitetut.has(avain) ? `<div class="kartoittaja">🔍 Kartoittanut ${kartoitetut.get(avain).nimi.replace(/[<>&]/g, "")}</div>` : "");
   if (kiinnita) {
     if (NAYTA_GEOLOGIT) tieto.insertAdjacentHTML("beforeend", `<button id="siirratanne">Siirrä geologi tähän</button>`);
     if (NAYTA_GEOLOGIT) $("siirratanne").onclick = () => { siirraGeologi(ruutu); naytaRuutu(null, null, true); };
@@ -355,7 +370,7 @@ let maski = null, oikeatKivitiedot = null, vesikerros = null;
 Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuistot.json", "maski.json"].map((f) => fetch(f + "?v=37").then((v) => v.json()))).then(async ([data, kivet, kraatterit, puistot, mask]) => {
   // Kvartsiitti piirretään violettina (turkoosi sekoittuisi järviin), selite samaan sävyyn
   kivet.yksikot.find((y) => y.nimi === "Kvartsiitti").vari = "#8a84aa";
-  lauta = data; oikeatKivitiedot = kivet; maski = mask; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
+  lauta = data; oikeatKivitiedot = kivet; maski = mask; data.maski = mask; data.kraatterit = kraatterit; data.kansallispuistot = puistot;
   for (const pu of puistot) for (const [r, k] of pu.ruudut) puistoRuudussa.set(`${r},${k}`, pu);
   vesikerros = await lataaKuva("vesikerros.webp?v=37");
   kaynnista();
@@ -381,11 +396,13 @@ async function asetaKalliopera(siemen) {
   }
   if (siemen !== nykyinenSiemen) return;                    // uudempi arvonta ehti väliin
   kivitiedot = tiedot; pohjakuva = pohja;
-  await piirraLauta(kuva, lauta, pohja);
+  await piirraLauta(kuva, lauta, pohja, { metsa: true });
   karttaData = lauta;
+  paivitaMetsa();
   if (eka) sovitaKartta();
   rakennaSelite(); paivitaKorostus();
   if (kiinnitettyRuutu) naytaRuutu(null, null, true);
+  valitseRuutu(null);
   $("karttanimi").textContent = siemen ? `Kartta #${siemen}` : "Oikea Suomen kallioperä";
   $("arvonappi").disabled = false;
   $("oikeanappi").hidden = siemen === 0;
@@ -503,3 +520,55 @@ function kaynnista() {
 
 // Palauta aiemmin auki olleet paneelit
 for (const [id, auki] of Object.entries(JSON.parse(localStorage.getItem("paneelit") || "{}"))) if (auki && $(id)) asetaPaneeli(id, true);
+
+
+// --- Metsä, ruudun valinta ja toimintopalkki ---
+// Kaupunkiruudut ja kartoitetut ruudut näkyvät, muu Suomi on metsää (metsa.js).
+let kartoitetut = new Map(), valittuRuutu = null, metsaAjastin = 0;
+const metsakangas = $("metsakerros");
+metsakangas.style.left = metsakangas.style.top = REUNA + "px";
+function avoimetRuudut() {
+  const s = new Set(kartoitetut.keys());
+  for (const kp of lauta?.kaupungit || []) if (kp.r !== undefined) s.add(`${kp.r},${kp.k}`);
+  return s;
+}
+function onAvoin(r, k) {
+  return kartoitetut.has(`${r},${k}`) || (lauta?.kaupungit || []).some((kp) => kp.r === r && kp.k === k);
+}
+function paivitaMetsa() {
+  if (!karttaData || !vesikerros) return;
+  cancelAnimationFrame(metsaAjastin);                              // useampi muutos kerralla -> yksi piirto
+  metsaAjastin = requestAnimationFrame(() => {
+    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut());
+    paivitaPalkki();
+    if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, true);
+  });
+}
+function valitseRuutu(ruutu) {
+  if (ruutu && valittuRuutu && ruutu.r === valittuRuutu.r && ruutu.k === valittuRuutu.k && ruutu.hiiri) ruutu = null;
+  valittuRuutu = ruutu;
+  const v = $("valinta");
+  v.style.display = ruutu ? "block" : "none";
+  if (ruutu) {
+    v.style.left = REUNA + ruutu.k * RUUTU + "px"; v.style.top = REUNA + ruutu.r * RUUTU + "px";
+    v.style.width = v.style.height = RUUTU + "px";
+  }
+  paivitaPalkki();
+}
+function paivitaPalkki() {
+  const r = valittuRuutu, nappi = $("kartoitanappi");
+  $("toimintopalkki").classList.toggle("valittu", !!r);
+  if (!r) { $("tpruutu").textContent = "Valitse ruutu kartalta"; $("tptila").textContent = ""; nappi.disabled = true; return; }
+  const avain = `${r.r},${r.k}`, kaupunki = lauta.kaupungit.find((kp) => kp.r === r.r && kp.k === r.k);
+  $("tpruutu").textContent = `Ruutu ${ruudunNimi(r.r, r.k)}`;
+  $("tptila").textContent = kaupunki ? `· ${kaupunki.nimi}` : kartoitetut.has(avain) ? "· kartoitettu" : "· metsää";
+  nappi.disabled = onAvoin(r.r, r.k) || ws?.readyState !== 1;
+  nappi.title = kartoitetut.has(avain) ? "Ruutu on jo kartoitettu" : kaupunki ? "Kaupungin kallioperä on jo tiedossa"
+    : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
+}
+$("kartoitanappi").addEventListener("click", () => {
+  const r = valittuRuutu;
+  if (!r || onAvoin(r.r, r.k) || ws?.readyState !== 1) return;
+  ws.send(JSON.stringify({ tyyppi: "kartoita", r: r.r, k: r.k }));
+  $("kartoitanappi").disabled = true;
+});

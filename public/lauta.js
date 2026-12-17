@@ -37,7 +37,7 @@ function lataaKuva(src) {
 // Pohjakartta (kallioperä kuvitettuna) on valmiiksi piirretty kuva, ks. tyokalut/tee_pohjakartta.py.
 // Sen päälle piirretään kaupungit, ruudukko ja kehys.
 // pohja: valmis kallioperäkuva (arvottu kallioperä canvasina); oletuksena oikea pohjakartta.webp
-async function piirraLauta(canvas, data, pohja) {
+async function piirraLauta(canvas, data, pohja, vaihtoehdot = {}) {
   pohja = pohja || await lataaKuva("pohjakartta.webp");
   RUUTU = data.pieni * KM;
   const W = data.km.leveys * KM, H = data.km.korkeus * KM;
@@ -48,30 +48,7 @@ async function piirraLauta(canvas, data, pohja) {
   c.save(); c.translate(REUNA, REUNA);
   c.drawImage(pohja, 0, 0, W, H);
 
-  // Kansallispuistot: vihreä viivoitus ja katkoviivaraja puiston ruutujen ympärille
-  const puistoRuudut = new Map();
-  for (const pu of data.kansallispuistot || []) for (const [r, k] of pu.ruudut) puistoRuudut.set(`${r},${k}`, pu);
-  c.save();
-  for (const [avain] of puistoRuudut) {
-    const [r, k] = avain.split(",").map(Number), x = k * RUUTU, y = r * RUUTU;
-    c.save(); c.beginPath(); c.rect(x, y, RUUTU, RUUTU); c.clip();
-    c.fillStyle = "rgba(60,110,50,.22)"; c.fillRect(x, y, RUUTU, RUUTU);
-    c.strokeStyle = "rgba(40,85,35,.45)"; c.lineWidth = 2;
-    for (let d = -RUUTU; d < RUUTU; d += 12) { c.beginPath(); c.moveTo(x + d, y + RUUTU); c.lineTo(x + d + RUUTU, y); c.stroke(); }
-    c.restore();
-  }
-  c.strokeStyle = "#2f5e2a"; c.lineWidth = 3; c.setLineDash([9, 5]); c.lineCap = "round";
-  for (const [avain, pu] of puistoRuudut) {
-    const [r, k] = avain.split(",").map(Number), x = k * RUUTU, y = r * RUUTU;
-    const sama = (rr, kk) => puistoRuudut.get(`${rr},${kk}`) === pu;
-    c.beginPath();
-    if (!sama(r - 1, k)) { c.moveTo(x, y); c.lineTo(x + RUUTU, y); }
-    if (!sama(r + 1, k)) { c.moveTo(x, y + RUUTU); c.lineTo(x + RUUTU, y + RUUTU); }
-    if (!sama(r, k - 1)) { c.moveTo(x, y); c.lineTo(x, y + RUUTU); }
-    if (!sama(r, k + 1)) { c.moveTo(x + RUUTU, y); c.lineTo(x + RUUTU, y + RUUTU); }
-    c.stroke();
-  }
-  c.restore();
+  piirraPuistot(c, data);
 
   // Meteoriittikraatterit: jokainen keskitetään siihen pieneen ruutuun, jossa se oikeasti on.
   // Jos ruutu on jo varattu (Suvasvedet), käytetään lähintä vapaata naapuriruutua.
@@ -100,6 +77,8 @@ async function piirraLauta(canvas, data, pohja) {
     }
     kp.r = paras.r; kp.k = paras.k; varattu.add(`${paras.r},${paras.k}`);
   }
+  data.tiet = data.tiet || laskeTiet(data);
+  piirraTiet(c, data.tiet);
   for (const kp of data.kaupungit) kyla(c, (kp.k + 0.5) * RUUTU, (kp.r + 0.5) * RUUTU - 6, rnd);
   const kraatteriSade = (kr) => 9 + Math.min(kr.lapimitta, 17) / 17 * 12; // mahtuu ruutuun heitteleineen
   for (const kr of data.kraatterit || []) kraatteri(c, (kr.k + 0.5) * RUUTU, (kr.r + 0.5) * RUUTU, kraatteriSade(kr), rnd);
@@ -109,19 +88,6 @@ async function piirraLauta(canvas, data, pohja) {
     c.lineWidth = 3.5; c.strokeStyle = "rgba(242,232,206,.9)"; c.strokeText(nimi, x, y);
     c.fillStyle = "#4a2a3a"; c.fillText(nimi, x, y);
   }
-  // Kansallispuistomerkit: pieni vihreä kuusimerkki puiston keskiruudun yläkulmaan
-  for (const pu of data.kansallispuistot || []) {
-    const [r, k] = pu.keski, x = (k + 1) * RUUTU - 15, y = r * RUUTU + 15;
-    puistoMerkki(c, x, y);
-    if (pu.lyhyt) {
-      c.font = "italic bold 15px Georgia, serif"; c.textAlign = "center";
-      const nimi = pu.lyhyt;
-      const ry = Math.min(...pu.ruudut.map((q) => q[0])), kx = pu.ruudut.reduce((a, q) => a + q[1] + 0.5, 0) / pu.ruudut.length;
-      c.lineWidth = 4; c.strokeStyle = "rgba(242,232,206,.95)"; c.strokeText(nimi, kx * RUUTU, ry * RUUTU + 14);
-      c.fillStyle = "#24481f"; c.fillText(nimi, kx * RUUTU, ry * RUUTU + 14);
-    }
-  }
-
   // Kaupunkien nimikyltit ruudun alareunaan
   for (const kp of data.kaupungit) {
     c.font = "bold 14px Georgia, 'Times New Roman', serif";
@@ -132,20 +98,8 @@ async function piirraLauta(canvas, data, pohja) {
     c.fillStyle = VARI.muste; c.fillText(kp.nimi, x, y + 1, w - 8);
   }
 
-  // Ruudukko kuvituksen päällä
-  const S = data.sarakkeet, R = data.rivit, I = data.iso;
-  c.lineCap = "butt";
-  c.strokeStyle = "rgba(255,248,225,.3)"; c.lineWidth = 1.2; c.setLineDash([4, 6]);
-  c.beginPath();
-  for (let k = 1; k < S; k++) if (k % I) { c.moveTo(k * RUUTU, 0); c.lineTo(k * RUUTU, H); }
-  for (let r = 1; r < R; r++) if (r % I) { c.moveTo(0, r * RUUTU); c.lineTo(W, r * RUUTU); }
-  c.stroke(); c.setLineDash([]);
-  for (const [vari, lev] of [["rgba(255,248,225,.35)", 5], ["rgba(30,22,14,.75)", 2.2]]) {
-    c.strokeStyle = vari; c.lineWidth = lev; c.beginPath();
-    for (let k = I; k < S; k += I) { c.moveTo(k * RUUTU, 0); c.lineTo(k * RUUTU, H); }
-    for (let r = I; r < R; r += I) { c.moveTo(0, r * RUUTU); c.lineTo(W, r * RUUTU); }
-    c.stroke();
-  }
+  if (!vaihtoehdot.metsa) piirraRuudukko(c, data);
+  const S = data.sarakkeet, R = data.rivit, I = data.iso;   // metsän kanssa ruudukko piirretään metsän päälle
   c.restore();
 
   // Kehys ja koordinaatit
@@ -167,6 +121,163 @@ async function piirraLauta(canvas, data, pohja) {
     const y = REUNA + (r + 0.5) * I * RUUTU;
     c.fillText(r + 1, REUNA / 2, y); c.fillText(r + 1, canvas.width - REUNA / 2, y);
   }
+}
+
+
+// Kansallispuistot: vihreä viivoitus, katkoviivaraja puiston ruutujen ympärille, merkki ja nimi.
+// Piirretään sekä laudalle että metsän päälle (puistot näkyvät aina).
+function piirraPuistot(c, data, viivoitus = true) {
+  c.save(); c.textBaseline = "middle";
+  // Kansallispuistot: vihreä viivoitus ja katkoviivaraja puiston ruutujen ympärille
+  const puistoRuudut = new Map();
+  for (const pu of data.kansallispuistot || []) for (const [r, k] of pu.ruudut) puistoRuudut.set(`${r},${k}`, pu);
+  c.save();
+  if (viivoitus) for (const [avain] of puistoRuudut) {
+    const [r, k] = avain.split(",").map(Number), x = k * RUUTU, y = r * RUUTU;
+    c.save(); c.beginPath(); c.rect(x, y, RUUTU, RUUTU); c.clip();
+    c.fillStyle = "rgba(60,110,50,.22)"; c.fillRect(x, y, RUUTU, RUUTU);
+    c.strokeStyle = "rgba(40,85,35,.45)"; c.lineWidth = 2;
+    for (let d = -RUUTU; d < RUUTU; d += 12) { c.beginPath(); c.moveTo(x + d, y + RUUTU); c.lineTo(x + d + RUUTU, y); c.stroke(); }
+    c.restore();
+  }
+  c.strokeStyle = "#2f5e2a"; c.lineWidth = 3; c.setLineDash([9, 5]); c.lineCap = "round";
+  for (const [avain, pu] of puistoRuudut) {
+    const [r, k] = avain.split(",").map(Number), x = k * RUUTU, y = r * RUUTU;
+    const sama = (rr, kk) => puistoRuudut.get(`${rr},${kk}`) === pu;
+    c.beginPath();
+    if (!sama(r - 1, k)) { c.moveTo(x, y); c.lineTo(x + RUUTU, y); }
+    if (!sama(r + 1, k)) { c.moveTo(x, y + RUUTU); c.lineTo(x + RUUTU, y + RUUTU); }
+    if (!sama(r, k - 1)) { c.moveTo(x, y); c.lineTo(x, y + RUUTU); }
+    if (!sama(r, k + 1)) { c.moveTo(x + RUUTU, y); c.lineTo(x + RUUTU, y + RUUTU); }
+    c.stroke();
+  }
+  c.restore();
+
+  // Kansallispuistomerkit: pieni vihreä kuusimerkki puiston keskiruudun yläkulmaan
+  for (const pu of data.kansallispuistot || []) {
+    const [r, k] = pu.keski, x = (k + 1) * RUUTU - 15, y = r * RUUTU + 15;
+    puistoMerkki(c, x, y);
+    if (pu.lyhyt) {
+      c.font = "italic bold 15px Georgia, serif"; c.textAlign = "center";
+      const nimi = pu.lyhyt;
+      const ry = Math.min(...pu.ruudut.map((q) => q[0])), kx = pu.ruudut.reduce((a, q) => a + q[1] + 0.5, 0) / pu.ruudut.length;
+      c.lineWidth = 4; c.strokeStyle = "rgba(242,232,206,.95)"; c.strokeText(nimi, kx * RUUTU, ry * RUUTU + 14);
+      c.fillStyle = "#24481f"; c.fillText(nimi, kx * RUUTU, ry * RUUTU + 14);
+    }
+  }
+
+  c.restore();
+}
+
+// Ruudukko (pienet ruudut katkoviivalla, isot yhtenäisellä)
+function piirraRuudukko(c, data) {
+  const W = data.km.leveys * KM, H = data.km.korkeus * KM;
+  // Ruudukko kuvituksen päällä
+  const S = data.sarakkeet, R = data.rivit, I = data.iso;
+  c.lineCap = "butt";
+  c.strokeStyle = "rgba(255,248,225,.3)"; c.lineWidth = 1.2; c.setLineDash([4, 6]);
+  c.beginPath();
+  for (let k = 1; k < S; k++) if (k % I) { c.moveTo(k * RUUTU, 0); c.lineTo(k * RUUTU, H); }
+  for (let r = 1; r < R; r++) if (r % I) { c.moveTo(0, r * RUUTU); c.lineTo(W, r * RUUTU); }
+  c.stroke(); c.setLineDash([]);
+  for (const [vari, lev] of [["rgba(255,248,225,.35)", 5], ["rgba(30,22,14,.75)", 2.2]]) {
+    c.strokeStyle = vari; c.lineWidth = lev; c.beginPath();
+    for (let k = I; k < S; k += I) { c.moveTo(k * RUUTU, 0); c.lineTo(k * RUUTU, H); }
+    for (let r = I; r < R; r += I) { c.moveTo(0, r * RUUTU); c.lineTo(W, r * RUUTU); }
+    c.stroke();
+  }
+}
+
+// --- Tieverkko kaupunkien välillä ---
+// Kaupungit yhdistetään "ahneella harvalla verkolla": parit lyhimmästä alkaen, ja tie rakennetaan,
+// jos verkkoa pitkin matka olisi yli 1,4-kertainen linnuntiehen verrattuna. Jokainen tie haetaan
+// A*-haulla 2 km:n maskilla (maa halpa, järvi kallis, meri/ulkomaa hyvin kallis) ja olemassa
+// olevia teitä suositaan, jolloin tiet yhtyvät luontevasti. Tulos: [{pisteet: [[x, y] km], lautta: [bool]}]
+function laskeTiet(data) {
+  const m = data.maski; if (!m) return [];
+  const res = m.res, L = m.rivit[0].length, K = m.rivit.length, p = data.pieni;
+  const kaup = data.kaupungit.map((kp) => ({ x: (kp.k + 0.5) * p, y: (kp.r + 0.5) * p }));
+  const n = kaup.length, et = (a, b) => Math.hypot(kaup[a].x - kaup[b].x, kaup[a].y - kaup[b].y);
+  const verkko = Array.from({ length: n }, () => Array(n).fill(Infinity));
+  for (let i = 0; i < n; i++) verkko[i][i] = 0;
+  const parit = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) parit.push([et(i, j), i, j]);
+  parit.sort((a, b) => a[0] - b[0]);
+  const kaaret = [];
+  for (const [d, i, j] of parit) {
+    if (verkko[i][j] <= 1.4 * d) continue;
+    kaaret.push([i, j]);
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {   // Floyd-päivitys uudella kaarella
+      const v = Math.min(verkko[a][i] + d + verkko[j][b], verkko[a][j] + d + verkko[i][b]);
+      if (v < verkko[a][b]) verkko[a][b] = v;
+    }
+  }
+  const hinta = new Float32Array(L * K);
+  for (let r = 0; r < K; r++) for (let c = 0; c < L; c++) { const t = m.rivit[r][c]; hinta[r * L + c] = t === "#" ? 1 : t === "~" ? 6 : 40; }
+  const tie = new Uint8Array(L * K);
+  const solu = (x, y) => [Math.min(K - 1, Math.max(0, Math.floor(y / res))), Math.min(L - 1, Math.max(0, Math.floor(x / res)))];
+  const tiet = [];
+  for (const [i, j] of kaaret) {
+    const [r0, c0] = solu(kaup[i].x, kaup[i].y), [r1, c1] = solu(kaup[j].x, kaup[j].y);
+    const alku = r0 * L + c0, loppu = r1 * L + c1;
+    const g = new Float32Array(L * K).fill(Infinity), mista = new Int32Array(L * K).fill(-1);
+    const keko = [[0, alku]]; g[alku] = 0;
+    const h = (q) => 0.55 * Math.hypot((q % L) - c1, ((q / L) | 0) - r1);
+    const lisaa = (f, q) => { keko.push([f, q]); let k = keko.length - 1; while (k) { const y = (k - 1) >> 1; if (keko[y][0] <= keko[k][0]) break; [keko[y], keko[k]] = [keko[k], keko[y]]; k = y; } };
+    const ota = () => { const ylin = keko[0], v = keko.pop(); if (keko.length) { keko[0] = v; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let s = k; if (a < keko.length && keko[a][0] < keko[s][0]) s = a; if (b < keko.length && keko[b][0] < keko[s][0]) s = b; if (s === k) break; [keko[s], keko[k]] = [keko[k], keko[s]]; k = s; } } return ylin; };
+    while (keko.length) {
+      const [f, q] = ota();
+      if (q === loppu) break;
+      if (f - h(q) > g[q] + 1e-4) continue;
+      const r = (q / L) | 0, c = q % L;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= K || cc < 0 || cc >= L) continue;
+        const w = rr * L + cc, pit = dr && dc ? 1.414 : 1;
+        const v = g[q] + pit * (tie[w] ? 0.45 : hinta[w]);
+        if (v < g[w]) { g[w] = v; mista[w] = q; lisaa(v + h(w), w); }
+      }
+    }
+    const polku = [];
+    for (let q = loppu; q >= 0; q = mista[q]) { polku.push(q); if (q === alku) break; }
+    polku.reverse();
+    let pisteet = polku.map((q) => [((q % L) + 0.5) * res, (((q / L) | 0) + 0.5) * res]);
+    pisteet[0] = [kaup[i].x, kaup[i].y]; pisteet[pisteet.length - 1] = [kaup[j].x, kaup[j].y];
+    for (const q of polku) tie[q] = 1;
+    for (let kerta = 0; kerta < 3; kerta++) {                    // Chaikin-pehmennys
+      const u = [pisteet[0]];
+      for (let a = 0; a < pisteet.length - 1; a++) {
+        const [x0, y0] = pisteet[a], [x1, y1] = pisteet[a + 1];
+        u.push([x0 * 0.75 + x1 * 0.25, y0 * 0.75 + y1 * 0.25], [x0 * 0.25 + x1 * 0.75, y0 * 0.25 + y1 * 0.75]);
+      }
+      u.push(pisteet[pisteet.length - 1]); pisteet = u;
+    }
+    const lautta = pisteet.map(([x, y]) => { const [r, c] = solu(x, y); return m.rivit[r][c] === "."; });
+    tiet.push({ pisteet, lautta });
+  }
+  return tiet;
+}
+
+// Tiet laudalle: vaalea hiekkatie musteääriviivalla, merellä katkoviiva (lautta)
+function piirraTiet(c, tiet) {
+  c.save(); c.lineCap = "round"; c.lineJoin = "round";
+  const osat = (tie, lautta) => {                               // yhtenäiset maa- tai lauttaosuudet
+    const tulos = []; let nyk = null;
+    tie.pisteet.forEach((pt, a) => {
+      if (tie.lautta[a] !== lautta) { nyk = null; return; }
+      if (!nyk) { nyk = []; tulos.push(nyk); if (a) nyk.push(tie.pisteet[a - 1]); }
+      nyk.push(pt);
+    });
+    return tulos;
+  };
+  const viiva = (pts) => { c.beginPath(); pts.forEach(([x, y], a) => (a ? c.lineTo(x * KM, y * KM) : c.moveTo(x * KM, y * KM))); c.stroke(); };
+  for (const [vari, lev] of [["rgba(30,22,14,.35)", 9], ["#2a2118", 5.5], ["#dcc58e", 3]]) {
+    c.strokeStyle = vari; c.lineWidth = lev;
+    for (const tie of tiet) for (const o of osat(tie, false)) viiva(o);
+  }
+  c.strokeStyle = "rgba(242,232,206,.8)"; c.lineWidth = 2; c.setLineDash([6, 6]);
+  for (const tie of tiet) for (const o of osat(tie, true)) viiva(o);
+  c.restore();
 }
 
 // --- Kuvitusosat ---
