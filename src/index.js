@@ -151,6 +151,23 @@ export class Pelihuone extends DurableObject {
       lista.push(merkinta);
       await this.ctx.storage.put("kartoitetut", lista);
       this.lahetaKaikille({ tyyppi: "kartoitettu", ...merkinta, vari: p.vari });
+    } else if ((viesti.tyyppi === "malminetsinta" || viesti.tyyppi === "koekairaus") && p.nimi) {
+      // Malminetsintä arpoo luvun 0–1, josta jokainen selain päättelee saman malmin ruudun kivilajiosuuksilla
+      // (osuus = todennäköisyys). Koekairaus arpoo esiintymän koon: pieni 50 %, keskisuuri 35 %, suuri 15 %.
+      const lista = await this.kartoitetut();
+      const q = lista.find((x) => x.r === viesti.r && x.k === viesti.k);
+      if (!q) return;                                              // vain kartoitetussa ruudussa
+      const satunnainen = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+      if (viesti.tyyppi === "malminetsinta") {
+        if (q.malmi) return;
+        q.malmi = { u: satunnainen(), nimi: p.nimi };
+      } else {
+        if (!q.malmi || q.kairaus) return;
+        const u = satunnainen();
+        q.kairaus = { koko: u < 0.5 ? "pieni" : u < 0.85 ? "keskisuuri" : "suuri", nimi: p.nimi };
+      }
+      await this.ctx.storage.put("kartoitetut", lista);
+      this.lahetaKaikille({ tyyppi: "ruutupaivitys", tapahtuma: viesti.tyyppi, ruutu: q, nimi: p.nimi });
     } else if (viesti.tyyppi === "chat" && p.nimi) {
       const teksti = String(viesti.teksti || "").slice(0, 200);
       if (teksti) this.lahetaKaikille({ tyyppi: "chat", nimi: p.nimi, vari: p.vari, teksti });

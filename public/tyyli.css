@@ -233,9 +233,9 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .tp-otsikko b { font-family: Georgia, serif; letter-spacing: .02em; }
 #tptila { opacity: .75; }
 .tp-napit { display: flex; gap: 7px; }
-.toiminto { width: 74px; padding: 5px 3px 4px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+.toiminto { width: 86px; padding: 5px 3px 4px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
   background: linear-gradient(180deg, #f2e6c6, #dcc89c); color: #2a2118; border: 2px solid #2a2118; box-shadow: 0 2px 0 #1a120b, inset 0 1px 0 #fff8;
-  font-size: .68rem; font-weight: 700; line-height: 1.1; text-align: center; transition: transform .1s, filter .1s; }
+  font-size: .66rem; font-weight: 700; line-height: 1.1; text-align: center; transition: transform .1s, filter .1s; }
 .toiminto:hover:not(:disabled) { background: linear-gradient(180deg, #fff3d4, #ead6a6); transform: translateY(-1px); }
 .toiminto:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #1a120b; }
 .toiminto:disabled { cursor: default; filter: grayscale(.85) brightness(.62); }
@@ -252,3 +252,18 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .metsavalinta { margin: 0 0 .35rem; font-weight: 500; }
 .metsavalinta small { color: inherit; opacity: .6; }
 .metsavalinta input { margin: 0; accent-color: #d98a3a; }
+
+/* --- Malminetsintä ja koekairaus --- */
+.toiminto .malmi { fill: #f2c94c; }
+#loytokerros { position: absolute; inset: 0; pointer-events: none; }
+.loyto { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.loyto .symboli { width: 46px; height: 46px; padding: 5px; border-radius: 50%; background: radial-gradient(#f4ead6, #d8c49a); border: 3px solid #2a2118; box-shadow: 0 3px 8px #0008; }
+.loyto b { font: bold 13px Georgia, serif; color: #2a2118; background: #f2e8ced9; border: 1.5px solid #2a2118; border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+.loyto.suuri .symboli { width: 58px; height: 58px; border-color: #b5651d; box-shadow: 0 0 0 3px #ffd98a, 0 3px 10px #000a; }
+.loyto.keskisuuri .symboli { width: 52px; height: 52px; }
+.loytotieto { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--lasireuna); display: grid; gap: .2rem; }
+.loytotieto div { display: flex; align-items: center; gap: .4rem; }
+.loytotieto .symboli { width: 20px; height: 20px; }
+.loytotieto b { color: #ffd98a; }
+.loytotieto i { opacity: .7; }
+.tp-napit { flex-wrap: wrap; }
