@@ -1,7 +1,7 @@
 // Geologipeli – selainasiakas
 const $ = (id) => document.getElementById(id);
 let ws, minunId, pelaajat = new Map();
-let peli = { nappulat: [], tontit: {}, vuorossa: null, liikkunut: false }, omaId = null, omaRaha = 0;
+let peli = { nappulat: [], tontit: {}, kaivokset: {}, vuorossa: null, liikkunut: false }, omaId = null, omaRaha = 0;
 let nakyma = { x: 0, y: 0, z: 1 }; // kartan siirto ja zoom
 
 const HAHMOT = [
@@ -78,7 +78,10 @@ function kasitteleViesti(v) {
       paivitaMetsa();
       if (v.varat) { asetaVarat(v.varat); omaRaha = v.varat.raha; }
       break;
-    case "varat": asetaVarat(v.varat); omaRaha = v.varat.raha; paivitaPalkki(); break;
+    case "varat":
+      asetaVarat(v.varat); omaRaha = v.varat.raha; paivitaPalkki();
+      if (v.tuotto) chatRivi(null, "Kaivoksesi tuottivat: " + Object.entries(v.tuotto).map(([id, m]) => `${m} × ${MALMIT.find((x) => x.id === id)?.nimi || id}`).join(", "));
+      break;
     case "kalliopera":
       kartoitetut = new Map();                                     // uusi kallioperä = uusi metsä
       asetaKalliopera(v.siemen);
@@ -101,7 +104,7 @@ function kasitteleViesti(v) {
       peli = v.peli;
       if ("omaId" in v) omaId = v.omaId;
       if (v.teksti && lauta) chatRivi(null, v.teksti);
-      paivitaPelilauta();
+      paivitaPelilauta(); paivitaLoydot();
       break;
     case "kartoitettu": {
       kartoitetut.set(`${v.r},${v.k}`, v);
@@ -610,12 +613,16 @@ function paivitaPalkki() {
   $("tonttinappi").disabled = !voi || !!omistaja || omaRaha < 100;
   $("tonttinappi").title = !omaVuoro ? eiVuoro : omistaja ? "Tontti on jo ostettu" : omaRaha < 100 ? "Rahat eivät riitä (100 €)"
     : "Osta tontti 100 eurolla: ruudun reunat muuttuvat sinun värisiksi";
+  const kv = peli.kaivokset?.[avain], omaTontti = omistaja && omistaja.id === oma.id;
+  $("kaivosnappi").disabled = !voi || !q?.kairaus || !omaTontti || !!kv;
+  $("kaivosnappi").title = !omaVuoro ? eiVuoro : kv ? "Ruudussa on jo kaivos" : !omaTontti ? "Osta ruudun tontti ensin"
+    : !q?.kairaus ? "Koekairaa ruutu ensin" : `Perusta kaivos: tuottaa ${KOKO_NUMERO[q.kairaus.koko]} × ${loyto(r.r, r.k)?.malmi?.nimi} aina kun vuorosi päättyy`;
 }
-for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", "koekairaus"], ["tonttinappi", "osta_tontti"], ["kartoitanappi", "kartoita"]])
+for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", "koekairaus"], ["tonttinappi", "osta_tontti"], ["kartoitanappi", "kartoita"], ["kaivosnappi", "perusta_kaivos"]])
   $(id).addEventListener("click", () => {
     const n = omaNappula();
     if (!n || ws?.readyState !== 1) return;
-    ws.send(JSON.stringify({ tyyppi, r: n.r, k: n.k }));
+    ws.send(JSON.stringify({ tyyppi, r: n.r, k: n.k, malmi: loyto(n.r, n.k)?.malmi?.id }));
     $(id).disabled = true;
   });
 $("asetanappi").addEventListener("click", () => {
@@ -690,6 +697,10 @@ function loyto(r, k) {
   return valittu ? { kivi: valittu[0], malmi: malmiKivelle(valittu[0].nimi), koko: q.kairaus?.koko, q } : null;
 }
 const KOKO_TEKSTI = { pieni: "pieni esiintymä", keskisuuri: "keskisuuri esiintymä", suuri: "suuri esiintymä" };
+// Löydöt piirretään maisemaan: malmisymboli ruudun vasempaan alakulmaan, koekairauksen koko numerona
+// oikeaan alakulmaan (pieni 1, keskisuuri 2, suuri 3). Kaivos näkyy oikeassa yläkulmassa omistajan värillä.
+const KOKO_NUMERO = { pieni: 1, keskisuuri: 2, suuri: 3 };
+const KAIVOS_SVG = `<svg viewBox="0 0 24 24"><path d="M5 21L9 4h6l4 17M7 13h10M8.2 8h7.6M9 4l6 9M15 4l-6 9"/><path class="pyora" d="M12 1.5a2.5 2.5 0 1 1 0 .01"/></svg>`;
 function paivitaLoydot() {
   const kerros = $("loytokerros");
   kerros.innerHTML = "";
@@ -698,10 +709,13 @@ function paivitaLoydot() {
     const [r, k] = avain.split(",").map(Number), l = loyto(r, k);
     if (!l?.malmi) continue;
     const el = document.createElement("div");
-    el.className = "loyto" + (l.koko ? " " + l.koko : "");
-    el.style.left = REUNA + (k + 0.5) * RUUTU + "px"; el.style.top = REUNA + (r + 0.5) * RUUTU + "px";
-    el.innerHTML = symboli(l.malmi.id) + (l.koko ? `<b>${l.koko}</b>` : "");
-    el.title = l.malmi.nimi;
+    el.className = "loyto";
+    el.style.left = REUNA + k * RUUTU + "px"; el.style.top = REUNA + r * RUUTU + "px";
+    el.style.width = el.style.height = RUUTU + "px";
+    el.innerHTML = symboli(l.malmi.id) + (l.koko ? `<b class="koko">${KOKO_NUMERO[l.koko]}</b>` : "");
+    el.title = l.malmi.nimi + (l.koko ? ` · ${KOKO_TEKSTI[l.koko]}` : "");
+    const kv = peli.kaivokset?.[avain], omistaja = kv && peli.nappulat.find((n) => n.id === kv.omistaja);
+    if (kv) el.insertAdjacentHTML("beforeend", `<span class="kaivos" style="background:${omistaja?.vari || "#555"}" title="Kaivos (${omistaja?.nimi || "?"}): +${kv.maara} / vuoro">${KAIVOS_SVG}</span>`);
     kerros.appendChild(el);
   }
 }

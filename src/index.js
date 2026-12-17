@@ -102,7 +102,7 @@ export class Pelihuone extends DurableObject {
   // Julkinen tila: ei pelaajien avaimia
   julkinenPeli(g) {
     const vuorossa = g.nappulat[g.vuoro.jarjestys[g.vuoro.nyt]];
-    return { nappulat: Object.values(g.nappulat), tontit: g.tontit, vuorossa: vuorossa?.id || null, liikkunut: g.vuoro.liikkunut };
+    return { nappulat: Object.values(g.nappulat), tontit: g.tontit, kaivokset: g.kaivokset || {}, vuorossa: vuorossa?.id || null, liikkunut: g.vuoro.liikkunut };
   }
   yhdistetytAvaimet(paitsi) {
     return new Set(this.ctx.getWebSockets().filter((w) => w !== paitsi).map((w) => w.deserializeAttachment()?.avain).filter(Boolean));
@@ -127,7 +127,18 @@ export class Pelihuone extends DurableObject {
     return g;
   }
   // Toiminto tehty: vuoro vaihtuu
-  async toimintoTehty(g, teksti) { this.seuraavaVuoro(g); await this.tallennaPeli(); this.lahetaPeli(g, teksti); }
+  // Vuoro päättyy: vuorossa olleen pelaajan kaivokset tuottavat (pieni 1, keskisuuri 2, suuri 3), sitten vuoro vaihtuu
+  async toimintoTehty(g, teksti) {
+    const avain = g.vuoro.jarjestys[g.vuoro.nyt], n = g.nappulat[avain];
+    const omat = n ? Object.values(g.kaivokset || {}).filter((kv) => kv.omistaja === n.id) : [];
+    if (omat.length) {
+      const v = await this.varat(avain), tuotto = {};
+      for (const kv of omat) { v[kv.malmi] = (v[kv.malmi] || 0) + kv.maara; tuotto[kv.malmi] = (tuotto[kv.malmi] || 0) + kv.maara; }
+      await this.ctx.storage.put("varat:" + avain, v);
+      for (const w of this.ctx.getWebSockets()) if (w.deserializeAttachment()?.avain === avain) try { w.send(JSON.stringify({ tyyppi: "varat", varat: v, tuotto })); } catch {}
+    }
+    this.seuraavaVuoro(g); await this.tallennaPeli(); this.lahetaPeli(g, teksti);
+  }
 
   // Pelaajan varat (raha + malmit) huoneen muistissa, avaimena selaimen pysyvä tunniste.
   async varat(avain) {
@@ -197,6 +208,17 @@ export class Pelihuone extends DurableObject {
       n.r = r; n.k = k; g.vuoro.liikkunut = true;
       await this.tallennaPeli();
       this.lahetaPeli(g);
+    } else if (viesti.tyyppi === "perusta_kaivos" && p.nimi) {
+      // Kaivos omalle tontille koekairattuun ruutuun. Malmin päättelee selain kivilajiosuuksista (sama kaikilla).
+      const g = await this.omaVuoro(p, viesti.r, viesti.k), avain = `${viesti.r},${viesti.k}`;
+      if (!g || !(viesti.malmi in MALMIHINNAT)) return;
+      g.kaivokset ??= {};
+      const n = g.nappulat[p.avain];
+      if (g.kaivokset[avain] || g.tontit[avain] !== n.id) return;
+      const q = (await this.kartoitetut()).find((x) => x.r === viesti.r && x.k === viesti.k);
+      if (!q?.kairaus) return;
+      g.kaivokset[avain] = { omistaja: n.id, malmi: viesti.malmi, maara: { pieni: 1, keskisuuri: 2, suuri: 3 }[q.kairaus.koko] };
+      await this.toimintoTehty(g, `${p.nimi} perusti kaivoksen`);
     } else if (viesti.tyyppi === "lopeta_vuoro" && p.nimi) {
       const g = await this.omaVuoro(p);
       if (g) await this.toimintoTehty(g, `${p.nimi} lopetti vuoronsa`);
