@@ -1,5 +1,6 @@
 // Metsäpeite: Suomen maa-alue on metsän peitossa kuten naapurimaat. Näkyvissä ovat vain kaupungit,
-// niitä yhdistävät tiet (kapea aukko tien ympärillä) ja kartoitetut ruudut. Kartoitus avaa ruudun
+// niitä yhdistävät tiet (kapea aukko tien ympärillä) ja kartoitetut ruudut. Kaupunkien ruudutkin
+// ovat metsää: kylä ja nimi piirretään metsän päälle, kallioperä paljastuu vasta kartoittamalla. Kartoitus avaa ruudun
 // kallioperän kaikille pelaajille; aukko ulottuu hieman naapuriruutuihin, joten myös lähiseudun
 // kalliosta näkyy vilauksia. Metsä piirretään omalle kankaalleen (#metsakerros) laudan päälle.
 
@@ -63,6 +64,7 @@ function metsaAukot(data, avoimet) {
       if (xx >= 0 && yy >= 0 && xx < L && yy < K && (xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2 <= sade * sade) tiet[yy * L + xx] = 1;
   };
   for (const tie of data.tiet || []) {
+    if (tie.tyyppi === "laiva") continue;
     const pts = tie.pisteet;
     for (let a = 0; a < pts.length - 1; a++) {
       if (tie.lautta[a] && tie.lautta[a + 1]) continue;
@@ -99,7 +101,7 @@ function alfaKankaalle(alfa, L, K, rgb) {
 }
 
 let _metsaKuvio = null, _metsaVaihtelu = null;
-// Piirtää metsäkerroksen. avoimet: Set "r,k" ruuduista, jotka näkyvät (kaupungit + kartoitetut).
+// Piirtää metsäkerroksen. avoimet: Set "r,k" kartoitetuista ruuduista.
 function piirraMetsa(canvas, data, vesikerros, avoimet) {
   const W = data.km.leveys * KM, H = data.km.korkeus * KM, L = data.km.leveys, K = data.km.korkeus;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -131,4 +133,6 @@ function piirraMetsa(canvas, data, vesikerros, avoimet) {
   c.globalCompositeOperation = "source-over";
   c.drawImage(alfaKankaalle(varjo, L, K, [12, 16, 8]), 0, 0, W, H);
   piirraRuudukko(c, data);
+  piirraTiet(c, (data.tiet || []).filter((t) => t.tyyppi === "laiva"));   // laivareitit meren päälle
+  piirraKaupungit(c, data);                                        // kylät ja nimet metsän päälle
 }
