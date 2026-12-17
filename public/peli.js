@@ -102,6 +102,19 @@ function kasitteleViesti(v) {
       if (lauta) chatRivi(null, `${v.nimi} kartoitti ruudun ${ruudunNimi(v.r, v.k)} kallioperän`);
       break;
     }
+    case "ruutupaivitys": {
+      const q = v.ruutu, avain = `${q.r},${q.k}`;
+      kartoitetut.set(avain, q);
+      paivitaLoydot(); paivitaPalkki();
+      if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, null);
+      if (lauta) {
+        const l = loyto(q.r, q.k);
+        chatRivi(null, v.tapahtuma === "malminetsinta"
+          ? `${v.nimi} teki malminetsinnän ruudussa ${ruudunNimi(q.r, q.k)}: ${l?.malmi?.nimi || "?"}`
+          : `${v.nimi} koekairasi ruudun ${ruudunNimi(q.r, q.k)}: ${q.kairaus.koko} esiintymä`);
+      }
+      break;
+    }
   }
   paivitaLista();
 }
@@ -335,6 +348,7 @@ function naytaRuutu(ruutu, e, kiinnita = true) {
     + lauta.kaupungit.filter((kp) => kp.r === ruutu.r && kp.k === ruutu.k).map((kp) => `<div class="kraatteritieto"><b>🏘 ${kp.nimi}</b></div>`).join("")
     + kraatteritRuudussa(ruutu.r, ruutu.k).map((k) =>
     `<div class="kraatteritieto"><b>☄ ${k.nimi}</b><br>Meteoriittikraatteri · läpimitta ${k.lapimitta_teksti}<br>Ikä ${k.ika} · tunnistettu ${k.tunnistettu}</div>`).join("")
+    + loytoHtml(ruutu.r, ruutu.k)
     + (kartoitetut.has(avain) ? `<div class="kartoittaja">🔍 Kartoittanut ${kartoitetut.get(avain).nimi.replace(/[<>&]/g, "")}</div>` : "");
   if (kiinnita === true) {
     if (NAYTA_GEOLOGIT) tieto.insertAdjacentHTML("beforeend", `<button id="siirratanne">Siirrä geologi tähän</button>`);
@@ -538,7 +552,7 @@ function paivitaMetsa() {
   cancelAnimationFrame(metsaAjastin);                              // useampi muutos kerralla -> yksi piirto
   metsaAjastin = requestAnimationFrame(() => {
     piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa);
-    paivitaPalkki();
+    paivitaLoydot(); paivitaPalkki();
     if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, null);
   });
 }
@@ -560,8 +574,56 @@ function paivitaPalkki() {
   const avain = `${r.r},${r.k}`, kaupunki = lauta.kaupungit.find((kp) => kp.r === r.r && kp.k === r.k);
   $("tpruutu").textContent = `Ruutu ${ruudunNimi(r.r, r.k)}`;
   $("tptila").textContent = (kaupunki ? `· ${kaupunki.nimi} ` : "") + (kartoitetut.has(avain) ? "· kartoitettu" : "· metsää");
-  nappi.disabled = onAvoin(r.r, r.k) || ws?.readyState !== 1;
- nappi.title = kartoitetut.has(avain) ? "Ruutu on jo kartoitettu" : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
+  const q = kartoitetut.get(avain), yhteys = ws?.readyState === 1;
+  nappi.disabled = !!q || !yhteys;
+  nappi.title = q ? "Ruutu on jo kartoitettu" : "Kartoita kallioperä: ruudun kallioperä paljastuu kaikille pelaajille";
+  $("etsintanappi").disabled = !q || !!q.malmi || !yhteys;
+  $("etsintanappi").title = !q ? "Kartoita kallioperä ensin" : q.malmi ? "Malminetsintä on jo tehty"
+    : "Suorita malminetsintä: selviää, mitä malmia ruudusta saa varmasti kaivoksella";
+  $("kairausnappi").disabled = !q?.malmi || !!q.kairaus || !yhteys;
+  $("kairausnappi").title = !q?.malmi ? "Suorita malminetsintä ensin" : q.kairaus ? "Ruutu on jo koekairattu"
+    : "Koekairaa: selviää, kuinka suuri esiintymä on (pieni 50 %, keskisuuri 35 %, suuri 15 %)";
+}
+for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", "koekairaus"]])
+  $(id).addEventListener("click", () => {
+    const r = valittuRuutu;
+    if (!r || ws?.readyState !== 1) return;
+    ws.send(JSON.stringify({ tyyppi, r: r.r, k: r.k }));
+    $(id).disabled = true;
+  });
+
+// --- Löydöt: malminetsinnän tulos ja koekairauksen esiintymä ---
+// Palvelin arpoo luvun u (0–1); malmi valitaan ruudun kivilajiosuuksista kumulatiivisesti, joten
+// kivilajin osuus = todennäköisyys saada sen malmi. Kaikki selaimet päätyvät samaan tulokseen.
+function loyto(r, k) {
+  const q = kartoitetut.get(`${r},${k}`);
+  if (!q?.malmi) return null;
+  const osat = koostumus(r, k);
+  let kertyma = 0, valittu = osat[osat.length - 1];
+  for (const o of osat) { kertyma += o[1]; if (q.malmi.u * 100 < kertyma) { valittu = o; break; } }
+  return valittu ? { kivi: valittu[0], malmi: malmiKivelle(valittu[0].nimi), koko: q.kairaus?.koko, q } : null;
+}
+const KOKO_TEKSTI = { pieni: "pieni esiintymä", keskisuuri: "keskisuuri esiintymä", suuri: "suuri esiintymä" };
+function paivitaLoydot() {
+  const kerros = $("loytokerros");
+  kerros.innerHTML = "";
+  if (!lauta || !kivitiedot) return;
+  for (const [avain] of kartoitetut) {
+    const [r, k] = avain.split(",").map(Number), l = loyto(r, k);
+    if (!l?.malmi) continue;
+    const el = document.createElement("div");
+    el.className = "loyto" + (l.koko ? " " + l.koko : "");
+    el.style.left = REUNA + (k + 0.5) * RUUTU + "px"; el.style.top = REUNA + (r + 0.5) * RUUTU + "px";
+    el.innerHTML = symboli(l.malmi.id) + (l.koko ? `<b>${l.koko}</b>` : "");
+    el.title = l.malmi.nimi;
+    kerros.appendChild(el);
+  }
+}
+function loytoHtml(r, k) {
+  const l = loyto(r, k);
+  if (!l) return "";
+  return `<div class="loytotieto"><div>⛏ Malminetsintä: ${symboli(l.malmi.id)}<b>${l.malmi.nimi}</b> <i>(${l.kivi.nimi.toLowerCase()})</i></div>`
+    + (l.koko ? `<div>🔩 Koekairaus: <b>${KOKO_TEKSTI[l.koko]}</b></div>` : "") + `</div>`;
 }
 $("kartoitanappi").addEventListener("click", () => {
   const r = valittuRuutu;
