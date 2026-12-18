@@ -188,6 +188,10 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 #arvonappi { padding: .35rem .7rem; font-size: .85rem; }
 #arvonappi:disabled { opacity: .6; cursor: wait; }
 #karttanimi { font-size: .8rem; opacity: .85; }
+#lautatyyppi { display: flex; width: 100%; border: 1px solid var(--lasireuna); border-radius: 999px; overflow: hidden; }
+#lautatyyppi button { flex: 1; border-radius: 0; padding: .28rem .5rem; font-size: .78rem; font-weight: 500; background: transparent; color: inherit; opacity: .75; }
+#lautatyyppi button.valittu { background: rgba(255,255,255,.22); opacity: 1; font-weight: 700; }
+#lautatyyppi[hidden] { display: none; }
 .linkkinappi { background: none; padding: 0; font-weight: 400; font-size: .78rem; text-decoration: underline; color: inherit; opacity: .75; }
 .linkkinappi:hover { background: none; opacity: 1; }
 
