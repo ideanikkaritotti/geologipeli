@@ -33,6 +33,7 @@ const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii l
 const ARVONTA_VALI_MS = 1500; // kallioperän uudelleenarvonnan minimiväli
 const KARTOITUKSIA_MAX = 2200;  // enemmän kuin laudalla on ruutuja
 const TONTIN_HINTA = 100;
+const LAUTATYYPIT = ["yksinkertainen", "todenmukainen"];
 const ruutuOk = (r, k) => Number.isInteger(r) && Number.isInteger(k) && r >= 0 && r < 60 && k >= 0 && k < 36;
 const uusiSiemen = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
 
@@ -76,12 +77,13 @@ export class Pelihuone extends DurableObject {
     this.lahetaKaikille({ tyyppi: "vuosi", porssi: pr, polut, muutokset, kourut: KOURUT });
   }
 
-  // Huoneen kallioperä: siemen, josta selain arpoo laudan (0 = oikea Suomen kallioperä).
-  // Uusi huone saa aina uuden satunnaisen kallioperän.
+  // Huoneen kallioperä: siemen, josta selain arpoo laudan (0 = oikea Suomen kallioperä), ja
+  // laudan tyyppi: "yksinkertainen" (joka ruutu yhtä kivilajia) tai "todenmukainen" (mosaiikki).
+  // Uusi huone saa aina uuden satunnaisen yksinkertaisen kallioperän; vanhat huoneet ovat todenmukaisia.
   async kalliopera() {
     if (!this._kalliopera) {
       this._kalliopera = await this.ctx.storage.get("kalliopera");
-      if (!this._kalliopera) { this._kalliopera = { siemen: uusiSiemen(), viimeksi: 0 }; await this.ctx.storage.put("kalliopera", this._kalliopera); }
+      if (!this._kalliopera) { this._kalliopera = { siemen: uusiSiemen(), lauta: "yksinkertainen", viimeksi: 0 }; await this.ctx.storage.put("kalliopera", this._kalliopera); }
     }
     return this._kalliopera;
   }
@@ -181,7 +183,7 @@ export class Pelihuone extends DurableObject {
       if (oma) { oma.nimi = p.nimi; }
       this.seuraavaVuoro(g, true); await this.tallennaPeli();
 
-      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen }, kartoitetut: await this.kartoitetut(), varat: await this.varat(avain) }));
+      ws.send(JSON.stringify({ tyyppi: "tervetuloa", sinä: p, pelaajat: this.pelaajat(), porssi: await this.porssi(), kourut: KOURUT, kalliopera: { siemen: kp.siemen, lauta: kp.lauta || "todenmukainen" }, kartoitetut: await this.kartoitetut(), varat: await this.varat(avain) }));
       ws.send(JSON.stringify({ tyyppi: "pelitila", peli: this.julkinenPeli(g), omaId: oma?.id || null }));
       this.lahetaKaikille({ tyyppi: "liittyi", pelaaja: p }, ws);
       this.lahetaPeli(g);
@@ -244,12 +246,13 @@ export class Pelihuone extends DurableObject {
       const kp = await this.kalliopera();
       if (Date.now() - kp.viimeksi < ARVONTA_VALI_MS) return;
       kp.siemen = viesti.oikea ? 0 : uusiSiemen(); kp.viimeksi = Date.now();
+      if (LAUTATYYPIT.includes(viesti.lauta)) kp.lauta = viesti.lauta;
       await this.ctx.storage.put("kalliopera", kp);
       this._kartoitetut = []; await this.ctx.storage.put("kartoitetut", []);
       this._peli = null; await this.ctx.storage.delete("peli");    // uusi kallioperä = uusi peli
       const g = await this.peli();
       this.lahetaKaikille({ tyyppi: "pelitila", peli: this.julkinenPeli(g), omaId: null });
-      this.lahetaKaikille({ tyyppi: "kalliopera", siemen: kp.siemen, nimi: p.nimi });
+      this.lahetaKaikille({ tyyppi: "kalliopera", siemen: kp.siemen, lauta: kp.lauta || "todenmukainen", nimi: p.nimi });
     } else if (viesti.tyyppi === "kartoita" && p.nimi) {
       const r = viesti.r, k = viesti.k;
       if (!ruutuOk(r, k)) return;

@@ -74,7 +74,7 @@ function kasitteleViesti(v) {
       v.pelaajat.forEach(lisaaPelaaja);
       if (v.porssi) asetaPorssi(v.porssi, v.kourut);
       kartoitetut = new Map((v.kartoitetut || []).map((q) => [`${q.r},${q.k}`, q]));
-      asetaKalliopera(v.kalliopera?.siemen ?? 0);
+      asetaKalliopera(v.kalliopera?.siemen ?? 0, v.kalliopera?.lauta);
       paivitaMetsa();
       if (v.varat) { asetaVarat(v.varat); omaRaha = v.varat.raha; }
       break;
@@ -84,8 +84,8 @@ function kasitteleViesti(v) {
       break;
     case "kalliopera":
       kartoitetut = new Map();                                     // uusi kallioperä = uusi metsä
-      asetaKalliopera(v.siemen);
-      chatRivi(null, v.siemen ? `${v.nimi} arpoi uuden kallioperän (kartta #${v.siemen})` : `${v.nimi} vaihtoi laudaksi oikean Suomen kallioperän`);
+      asetaKalliopera(v.siemen, v.lauta);
+      chatRivi(null, v.siemen ? `${v.nimi} arpoi uuden ${v.lauta === "yksinkertainen" ? "yksinkertaisen" : "todenmukaisen"} kallioperän (kartta #${v.siemen})` : `${v.nimi} vaihtoi laudaksi oikean Suomen kallioperän`);
       break;
     case "vuosi": vuodenvaihde(v); chatRivi(null, `Vuosi ${v.porssi.vuosi} alkoi – pörssikurssit päivittyivät`); break;
     case "liittyi": lisaaPelaaja(v.pelaaja); chatRivi(null, `${v.pelaaja.nimi} liittyi peliin`); break;
@@ -409,10 +409,14 @@ Promise.all(["kartta.json", "kivitiedot.json", "kraatterit.json", "kansallispuis
 });
 
 // --- Kallioperän arvonta: siemen 0 = oikea Suomen kallioperä, muut = arvottu (satunnainen.js) ---
-let nykyinenSiemen = null, oikeaPohja = null;
-async function asetaKalliopera(siemen) {
-  if (siemen === nykyinenSiemen || !lauta) return;
-  nykyinenSiemen = siemen;
+// Laudan tyyppi: "yksinkertainen" = jokainen ruutu on kokonaan yhtä kivilajia ja kivilaji vaihtuu
+// ruudun rajalla (naapuria ei voi päätellä), "todenmukainen" = oikean kartan kaltainen mosaiikki.
+let nykyinenSiemen = null, oikeaPohja = null, lautatyyppi = "todenmukainen";
+const yksinkertainenLauta = () => lautatyyppi === "yksinkertainen" && nykyinenSiemen !== 0;
+async function asetaKalliopera(siemen, tyyppi = "todenmukainen") {
+  if ((siemen === nykyinenSiemen && tyyppi === lautatyyppi) || !lauta) return;
+  nykyinenSiemen = siemen; lautatyyppi = tyyppi;
+  document.querySelectorAll("#lautatyyppi button").forEach((n) => n.classList.toggle("valittu", n.dataset.lauta === tyyppi));
   const eka = !karttaData;
   $("karttanimi").textContent = "Arvotaan…";
   $("arvonappi").disabled = true;
@@ -422,7 +426,7 @@ async function asetaKalliopera(siemen) {
     oikeaPohja = oikeaPohja || await lataaKuva("pohjakartta.webp");
     pohja = oikeaPohja; tiedot = oikeatKivitiedot;
   } else {
-    const kp = arvoKalliopera(siemen, maski);
+    const kp = tyyppi === "yksinkertainen" ? arvoYksinkertainen(siemen, maski, lauta.pieni, kivilajiOsuudet(oikeatKivitiedot)) : arvoKalliopera(siemen, maski);
     tiedot = kivitiedotKalliopera(kp, oikeatKivitiedot.yksikot, lauta.pieni);
     pohja = piirraKalliopera(kp, tiedot.yksikot, vesikerros, KM, siemen);
   }
@@ -436,10 +440,17 @@ async function asetaKalliopera(siemen) {
   if (kiinnitettyRuutu) naytaRuutu(null, null, true);
   valitseRuutu(null);
   $("karttanimi").textContent = siemen ? `Kartta #${siemen}` : "Oikea Suomen kallioperä";
+  $("lautatyyppi").hidden = siemen === 0;
   $("arvonappi").disabled = false;
   $("oikeanappi").hidden = siemen === 0;
 }
 $("arvonappi").addEventListener("click", () => { if (ws?.readyState === 1) ws.send(JSON.stringify({ tyyppi: "arvo_kalliopera" })); });
+// Laudan tyypin vaihto arpoo samalla uuden kallioperän koko huoneelle (uusi peli)
+document.querySelectorAll("#lautatyyppi button").forEach((n) => n.addEventListener("click", () => {
+  if (n.dataset.lauta === lautatyyppi || ws?.readyState !== 1) return;
+  if (kartoitetut.size && !confirm("Laudan vaihto aloittaa uuden pelin kaikille. Jatketaanko?")) return;
+  ws.send(JSON.stringify({ tyyppi: "arvo_kalliopera", lauta: n.dataset.lauta }));
+}));
 $("oikeanappi").addEventListener("click", () => { if (ws?.readyState === 1) ws.send(JSON.stringify({ tyyppi: "arvo_kalliopera", oikea: true })); });
 
 // Kansallispuistoruudut: malminetsintä ja kaivokset näissä laskevat asukkaiden tyytyväisyyttä
@@ -570,7 +581,7 @@ function paivitaMetsa() {
   if (!karttaData || !vesikerros) return;
   cancelAnimationFrame(metsaAjastin);                              // useampi muutos kerralla -> yksi piirto
   metsaAjastin = requestAnimationFrame(() => {
-    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa);
+    piirraMetsa(metsakangas, karttaData, vesikerros, avoimetRuudut(), ilmanMetsaa, yksinkertainenLauta());
     paivitaLoydot(); paivitaPelilauta();
     if (kiinnitettyRuutu) naytaRuutu(kiinnitettyRuutu, null, null);
   });

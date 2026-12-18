@@ -180,6 +180,67 @@ function arvoKalliopera(siemen, maski) {
   return { L, K, res, kivi, suunta };
 }
 
+// --- Yksinkertainen lauta: jokainen pieni ruutu on kokonaan yhtä kivilajia ---
+// Kivilajien määrät seuraavat oikean Suomen kallioperän pinta-alaosuuksia (osuudet: kivilajin
+// indeksi -> osuus), ja jokaista kivilajia on vähintään yksi ruutu. Ensin kivilajit jaetaan
+// ruutuihin sattumanvaraisesti, sitten ruutuja vaihdetaan keskenään niin, että sama kivilaji
+// on hieman todennäköisemmin naapurissa (vaihdot eivät muuta kivilajien määriä).
+const YKSINK_VETO = 0.7;    // naapurivedon voimakkuus: 0 = täysin satunnainen, isompi = isommat laikut
+
+function arvoYksinkertainen(siemen, maski, pieni, osuudet) {
+  const res = 1, jako = maski.res / res;
+  const K = maski.rivit.length * jako, L = maski.rivit[0].length * jako, n = pieni / res;
+  const rnd = mulberry(siemen * 2654435761 + 12345);
+  const kivi = new Uint8Array(L * K).fill(255);
+  const maata = (r, c) => maski.rivit[(r / jako) | 0][(c / jako) | 0] !== ".";
+  // Maaruudut (ruudut, joissa on vähänkin maata) ja niiden naapurit
+  const RK = Math.ceil(K / n), CK = Math.ceil(L / n), indeksi = new Int32Array(RK * CK).fill(-1), ruudut = [];
+  for (let R = 0; R < RK; R++) for (let C = 0; C < CK; C++) {
+    let on = false;
+    for (let r = R * n; r < Math.min(K, (R + 1) * n) && !on; r++) for (let c = C * n; c < Math.min(L, (C + 1) * n); c++) if (maata(r, c)) { on = true; break; }
+    if (on) { indeksi[R * CK + C] = ruudut.length; ruudut.push([R, C]); }
+  }
+  const N = ruudut.length;
+  const naapurit = ruudut.map(([R, C]) => [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .map(([dr, dc]) => (R + dr >= 0 && R + dr < RK && C + dc >= 0 && C + dc < CK ? indeksi[(R + dr) * CK + C + dc] : -1)).filter((j) => j >= 0));
+  // Ruutumäärät suurimpien jakojäännösten menetelmällä, vähintään 1 jokaiselle kivilajille
+  const lajit = Object.keys(osuudet).map(Number).filter((i) => osuudet[i] > 0);
+  const summa = lajit.reduce((s, i) => s + osuudet[i], 0);
+  const maarat = new Map(lajit.map((i) => [i, 1]));
+  const vapaa = N - lajit.length, tavoite = lajit.map((i) => [i, (osuudet[i] / summa) * N]);
+  let jaettu = 0;
+  for (const [i, t] of tavoite) { const m = Math.max(0, Math.floor(t) - 1); maarat.set(i, 1 + m); jaettu += m; }
+  tavoite.sort((a, b) => (b[1] - Math.floor(b[1])) - (a[1] - Math.floor(a[1])));
+  for (let q = 0; jaettu < vapaa; q++, jaettu++) { const i = tavoite[q % tavoite.length][0]; maarat.set(i, maarat.get(i) + 1); }
+  for (; jaettu > vapaa; jaettu--) { const i = [...maarat].sort((a, b) => b[1] - a[1])[0][0]; maarat.set(i, maarat.get(i) - 1); }
+  // Satunnainen jako (sekoitus)
+  const laji = new Uint8Array(N);
+  let q = 0;
+  for (const [i, m] of maarat) for (let k = 0; k < m; k++) laji[q++] = i;
+  for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [laji[i], laji[j]] = [laji[j], laji[i]]; }
+  // Naapurivetoa: Metropolis-vaihdot
+  const samoja = (a, t) => { let s = 0; for (const j of naapurit[a]) if (laji[j] === t) s++; return s; };
+  for (let kierros = 0; kierros < 40 * N; kierros++) {
+    const a = Math.floor(rnd() * N), b = Math.floor(rnd() * N), ta = laji[a], tb = laji[b];
+    if (ta === tb) continue;
+    let d = samoja(a, tb) - samoja(a, ta) + samoja(b, ta) - samoja(b, tb);
+    if (naapurit[a].includes(b)) d -= 2;
+    if (d >= 0 || rnd() < Math.exp(YKSINK_VETO * d)) { laji[a] = tb; laji[b] = ta; }
+  }
+  for (let s = 0; s < N; s++) {
+    const [R, C] = ruudut[s];
+    for (let r = R * n; r < Math.min(K, (R + 1) * n); r++) for (let c = C * n; c < Math.min(L, (C + 1) * n); c++) if (maata(r, c)) kivi[r * L + c] = laji[s];
+  }
+  return { L, K, res, kivi, suunta: -0.55, yksinkertainen: true, ruutulajit: laji, ruudut, naapurit };
+}
+
+// Kivilajien pinta-alaosuudet oikeasta kallioperästä (kivitiedot.json:n kivikartta)
+function kivilajiOsuudet(kivitiedot) {
+  const osuudet = {};
+  for (const rivi of kivitiedot.kivikartta) for (const ch of rivi) if (ch !== ".") { const i = ch.charCodeAt(0) - 97; osuudet[i] = (osuudet[i] || 0) + 1; }
+  return osuudet;
+}
+
 // Ruutujen koostumus samoilla säännöillä kuin tee_pohjakartta.py: korkeintaan 3 kivilajia,
 // alle 2 % pois, harvinaiset (serpentiniitti, karbonatiitti) mukana vähintään 5 %:lla, summa 100 %.
 function koostumuksetKalliopera(kp, pieni, lkm) {
@@ -245,10 +306,11 @@ function piirraKalliopera(kp, yksikot, vesikerros, KMPX, siemen) {
   const luokka = new Uint8Array(W * H), ck = kp.res * P2;
   const solu = (r, c) => tay[Math.min(kp.K - 1, Math.max(0, r)) * kp.L + Math.min(kp.L - 1, Math.max(0, c))];
   const paino = new Float32Array(16), wx3 = new Float32Array(3), wy3 = new Float32Array(3);
+  const vaar = kp.yksinkertainen ? 0.2 : 0.55;     // yksinkertaisella laudalla rajat pysyvät ruutujen rajoilla
   const bs = (t) => { t = Math.abs(t); return t < 0.5 ? 0.75 - t * t : t < 1.5 ? 0.5 * (1.5 - t) ** 2 : 0; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const kx = x / P2, ky = y / P2;
-    const gx = (x / ck) + 0.55 * kohina.fbm(kx / 3, ky / 3, 2), gy = (y / ck) + 0.55 * kohina.fbm(kx / 3 + 31.7, ky / 3 + 17.2, 2);
+    const gx = (x / ck) + vaar * kohina.fbm(kx / 3, ky / 3, 2), gy = (y / ck) + vaar * kohina.fbm(kx / 3 + 31.7, ky / 3 + 17.2, 2);
     const c0 = Math.floor(gx), r0 = Math.floor(gy), fx = gx - c0 - 0.5, fy = gy - r0 - 0.5;
     for (let d = -1; d <= 1; d++) { wx3[d + 1] = bs(fx - d); wy3[d + 1] = bs(fy - d); }
     let paras = 0, pp = -1;

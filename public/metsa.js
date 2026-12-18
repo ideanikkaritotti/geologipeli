@@ -52,7 +52,7 @@ function metsaKuvio() {
 
 // Aukkomaski 1 px/km: 1 = näkyvissä, 0 = metsää. Reunat pehmennetään ja rikotaan kohinalla,
 // jotta aukot näyttävät metsään hakatuilta eivätkä suorakaiteilta.
-function metsaAukot(data, avoimet) {
+function metsaAukot(data, avoimet, ruudunSisalla = false) {
   const L = data.km.leveys, K = data.km.korkeus, p = data.pieni;
   const ruudut = new Float32Array(L * K);
   for (const avain of avoimet) {
@@ -72,7 +72,9 @@ function metsaAukot(data, avoimet) {
   const alfa = new Float32Array(L * K);
   for (let y = 0; y < K; y++) for (let x = 0; x < L; x++) {
     const i = y * L + x, n = kohina.fbm(x / 5, y / 5, 3);
-    const a1 = (ruudut[i] - 0.3 + 0.2 * n) * 5 + 0.5;      // ruutuaukko ulottuu pari km ruudun yli
+    // Todenmukaisella laudalla aukko ulottuu pari km ruudun yli; yksinkertaisella se pysyy
+    // ruudun sisällä, jottei naapuriruudun kivilajia näe metsän reunan takaa.
+    const a1 = ruudunSisalla ? (ruudut[i] - 0.62 + 0.1 * n) * 9 + 0.5 : (ruudut[i] - 0.3 + 0.2 * n) * 5 + 0.5;
     alfa[i] = Math.min(1, Math.max(0, a1));
   }
   return alfa;
@@ -88,7 +90,7 @@ function alfaKankaalle(alfa, L, K, rgb) {
 
 let _metsaKuvio = null, _metsaVaihtelu = null;
 // Piirtää metsäkerroksen. avoimet: Set "r,k" kartoitetuista ruuduista.
-function piirraMetsa(canvas, data, vesikerros, avoimet, ilmanMetsaa = false) {
+function piirraMetsa(canvas, data, vesikerros, avoimet, ilmanMetsaa = false, ruudunSisalla = false) {
   const W = data.km.leveys * KM, H = data.km.korkeus * KM, L = data.km.leveys, K = data.km.korkeus;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const c = canvas.getContext("2d");
@@ -116,7 +118,7 @@ function piirraMetsa(canvas, data, vesikerros, avoimet, ilmanMetsaa = false) {
   piirraPuistot(c, data, false);
 
   // Aukot: kaupungit, tiet ja kartoitetut ruudut
-  const alfa = metsaAukot(data, avoimet);
+  const alfa = metsaAukot(data, avoimet, ruudunSisalla);
   c.globalCompositeOperation = "destination-out";
   c.drawImage(alfaKankaalle(alfa, L, K, [0, 0, 0]), 0, 0, W, H);
   // Metsän varjo aukon reunalla (valo vasemmalta ylhäältä)
