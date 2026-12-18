@@ -79,7 +79,7 @@ function kasitteleViesti(v) {
       if (v.varat) { asetaVarat(v.varat); omaRaha = v.varat.raha; }
       break;
     case "varat":
-      asetaVarat(v.varat); omaRaha = v.varat.raha; paivitaPalkki();
+      asetaVarat(v.varat); omaRaha = v.varat.raha; paivitaPalkki(); paivitaMyyntinapit();
       if (v.tuotto) chatRivi(null, "Kaivoksesi tuottivat: " + Object.entries(v.tuotto).map(([id, m]) => `${m} × ${MALMIT.find((x) => x.id === id)?.nimi || id}`).join(", "));
       break;
     case "kalliopera":
@@ -87,6 +87,12 @@ function kasitteleViesti(v) {
       asetaKalliopera(v.siemen, v.lauta);
       chatRivi(null, v.siemen ? `${v.nimi} arpoi uuden ${v.lauta === "yksinkertainen" ? "yksinkertaisen" : "todenmukaisen"} kallioperän (kartta #${v.siemen})` : `${v.nimi} vaihtoi laudaksi oikean Suomen kallioperän`);
       break;
+    case "myynti": {
+      const m = MALMIT.find((x) => x.id === v.malmi);
+      chatRivi(null, `${v.nimi} myi ${v.maara} × ${m?.nimi || v.malmi} hintaan ${v.hinta.toLocaleString("fi-FI")} € (yht. ${v.summa.toLocaleString("fi-FI")} €)`);
+      break;
+    }
+    case "porssi_nollattu": nollaaPorssiNakyma(v.porssi); chatRivi(null, `${v.nimi} nollasi pörssin – vuosi 1 ja alkuhinnat`); break;
     case "vuosi": vuodenvaihde(v); chatRivi(null, `Vuosi ${v.porssi.vuosi} alkoi – pörssikurssit päivittyivät`); break;
     case "liittyi": lisaaPelaaja(v.pelaaja); chatRivi(null, `${v.pelaaja.nimi} liittyi peliin`); break;
     case "poistui": {
@@ -259,7 +265,6 @@ function lopetaOsoitin(e) {
   if (napautus) {
     const ruutu = ruutuKohdassa(e);
     if (ruutu && e.pointerType === "mouse") ruutu.hiiri = true;  // hiirellä saman ruudun klikkaus poistaa valinnan
-    if (ruutu && voiSiirtya(ruutu.r, ruutu.k)) ws.send(JSON.stringify({ tyyppi: "siirry", r: ruutu.r, k: ruutu.k }));
     valitseRuutu(ruutu);
     // hiiri: tiedot klikkauskohdan viereen, kosketus: tietokortti alareunaan; pysyy kunnes klikataan muualle
     naytaRuutu(valittuRuutu, { clientX: e.clientX, clientY: e.clientY }, e.pointerType === "mouse" ? "hiiri" : true);
@@ -610,7 +615,7 @@ function paivitaPalkkiSisalto() {
   $("lopetanappi").hidden = !omaVuoro;
   const vt = $("tpvuoro");
   if (!oma) vt.innerHTML = `<span>🎯 <b>Aseta geologisi laudalle:</b> valitse mikä tahansa ruutu</span>`;
-  else if (omaVuoro) vt.innerHTML = `<span class="pallo" style="background:${oma.vari}"></span><span><b>Sinun vuorosi:</b> ${peli.liikkunut ? "tee toiminto ruudussasi" : "liiku 1 ruutu tai tee toiminto"}</span>`;
+  else if (omaVuoro) vt.innerHTML = `<span class="pallo" style="background:${oma.vari}"></span><span><b>Sinun vuorosi:</b> ${peli.liikkunut ? "tee toiminto ruudussasi" : "liiku nuolilla 1 ruutu tai tee toiminto"}</span>`;
   else vt.innerHTML = vuorossa ? `<span class="pallo" style="background:${vuorossa.vari}"></span><span>Vuorossa: <b></b></span>` : "";
   if (!oma || omaVuoro || !vuorossa) {} else vt.querySelector("b").textContent = vuorossa.nimi;
   const r = oma ? { r: oma.r, k: oma.k } : valittuRuutu, nappi = $("kartoitanappi");
@@ -635,10 +640,11 @@ function paivitaPalkkiSisalto() {
   $("tonttinappi").disabled = !voi || !!omistaja || omaRaha < 100;
   $("tonttinappi").title = !omaVuoro ? eiVuoro : omistaja ? "Tontti on jo ostettu" : omaRaha < 100 ? "Rahat eivät riitä (100 €)"
     : "Osta tontti 100 eurolla: ruudun reunat muuttuvat sinun värisiksi";
+  paivitaLiikenapit();
   const kv = peli.kaivokset?.[avain], omaTontti = omistaja && omistaja.id === oma.id;
-  $("kaivosnappi").disabled = !voi || !q?.kairaus || !omaTontti || !!kv;
+  $("kaivosnappi").disabled = !voi || !q?.kairaus || !omaTontti || !!kv || omaRaha < 500;
   $("kaivosnappi").title = !omaVuoro ? eiVuoro : kv ? "Ruudussa on jo kaivos" : !omaTontti ? "Osta ruudun tontti ensin"
-    : !q?.kairaus ? "Koekairaa ruutu ensin" : `Perusta kaivos: tuottaa ${KOKO_NUMERO[q.kairaus.koko]} × ${loyto(r.r, r.k)?.malmi?.nimi} aina kun vuorosi päättyy`;
+    : !q?.kairaus ? "Koekairaa ruutu ensin" : omaRaha < 500 ? "Rahat eivät riitä (500 €)" : `Perusta kaivos (500 €): tuottaa ${KOKO_NUMERO[q.kairaus.koko]} × ${loyto(r.r, r.k)?.malmi?.nimi} aina kun vuorosi päättyy`;
 }
 for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", "koekairaus"], ["tonttinappi", "osta_tontti"], ["kartoitanappi", "kartoita"], ["kaivosnappi", "perusta_kaivos"]])
   $(id).addEventListener("click", () => {
@@ -647,6 +653,38 @@ for (const [id, tyyppi] of [["etsintanappi", "malminetsinta"], ["kairausnappi", 
     ws.send(JSON.stringify({ tyyppi, r: n.r, k: n.k, malmi: loyto(n.r, n.k)?.malmi?.id }));
     $(id).disabled = true;
   });
+const GEOLOGI_SVG = `<svg viewBox="0 0 16 16"><circle cx="8" cy="4" r="2.6"/><path d="M3 15c0-3.6 2.2-6.4 5-6.4s5 2.8 5 6.4z"/></svg>`;
+// Liikkuminen toimintopalkin nuolinapeilla (3×3, keskellä oma geologi). Nuolen päällä kohderuutu korostuu kartalla.
+const LIIKESUUNNAT = [[-1, -1, "↖", "luoteeseen"], [-1, 0, "↑", "pohjoiseen"], [-1, 1, "↗", "koilliseen"], [0, -1, "←", "länteen"], null,
+  [0, 1, "→", "itään"], [1, -1, "↙", "lounaaseen"], [1, 0, "↓", "etelään"], [1, 1, "↘", "kaakkoon"]];
+for (const s of LIIKESUUNNAT) {
+  const b = document.createElement("button");
+  b.type = "button";
+  if (!s) { b.className = "liikekeski"; b.disabled = true; b.innerHTML = GEOLOGI_SVG; $("liikenapit").appendChild(b); continue; }
+  const [dr, dk, nuoli] = s;
+  b.className = "liikenappi"; b.textContent = nuoli; b.dataset.dr = dr; b.dataset.dk = dk;
+  const korosta = (on) => document.querySelector(`.siirtoruutu[data-suunta="${dr},${dk}"]`)?.classList.toggle("kohde", on);
+  b.addEventListener("pointerenter", () => korosta(true));
+  b.addEventListener("pointerleave", () => korosta(false));
+  b.addEventListener("click", () => {
+    const n = omaNappula();
+    if (!n || !voiSiirtya(n.r + dr, n.k + dk)) return;
+    ws.send(JSON.stringify({ tyyppi: "siirry", r: n.r + dr, k: n.k + dk }));
+    b.disabled = true;
+  });
+  $("liikenapit").appendChild(b);
+}
+function paivitaLiikenapit() {
+  const n = omaNappula(), omaVuoro = !!n && peli.vuorossa === n.id;
+  $("liikkuminen").classList.toggle("kaytetty", omaVuoro && peli.liikkunut);
+  for (const b of document.querySelectorAll("#liikenapit .liikenappi")) {
+    const dr = +b.dataset.dr, dk = +b.dataset.dk, s = LIIKESUUNNAT.find((x) => x && x[0] === dr && x[1] === dk);
+    const ok = !!n && voiSiirtya(n.r + dr, n.k + dk);
+    b.disabled = !ok;
+    b.title = !omaVuoro ? "Odota vuoroasi" : peli.liikkunut ? "Olet jo liikkunut tällä vuorolla"
+      : ok ? `Liiku ${s[3]}: ruutu ${ruudunNimi(n.r + dr, n.k + dk)}` : "Sinne ei voi liikkua";
+  }
+}
 $("asetanappi").addEventListener("click", () => {
   const r = valittuRuutu;
   if (!r || omaNappula() || ws?.readyState !== 1) return;
@@ -664,7 +702,6 @@ function voiSiirtya(r, k) {
   if (Math.max(Math.abs(n.r - r), Math.abs(n.k - k)) !== 1) return false;
   return lauta?.ruudut[r]?.[k] !== undefined && lauta.ruudut[r][k] !== ".";
 }
-const GEOLOGI_SVG = `<svg viewBox="0 0 16 16"><circle cx="8" cy="4" r="2.6"/><path d="M3 15c0-3.6 2.2-6.4 5-6.4s5 2.8 5 6.4z"/></svg>`;
 function paivitaPelilauta() {
   if (!lauta) return;
   // Nappulat ruudun keskelle; samassa ruudussa olevat vierekkäin
@@ -700,7 +737,7 @@ function paivitaPelilauta() {
   if (oma) for (let dr = -1; dr <= 1; dr++) for (let dk = -1; dk <= 1; dk++) {
     if (!voiSiirtya(oma.r + dr, oma.k + dk)) continue;
     const el = document.createElement("div");
-    el.className = "siirtoruutu";
+    el.className = "siirtoruutu"; el.dataset.suunta = `${dr},${dk}`;
     Object.assign(el.style, { left: REUNA + (oma.k + dk) * RUUTU + 6 + "px", top: REUNA + (oma.r + dr) * RUUTU + 6 + "px", width: RUUTU - 12 + "px", height: RUUTU - 12 + "px" });
     tk.appendChild(el);
   }

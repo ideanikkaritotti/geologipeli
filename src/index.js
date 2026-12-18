@@ -33,6 +33,7 @@ const VUODEN_VALI_MS = 9000;  // vuodenvaihteiden minimiväli (animaatio ehtii l
 const ARVONTA_VALI_MS = 1500; // kallioperän uudelleenarvonnan minimiväli
 const KARTOITUKSIA_MAX = 2200;  // enemmän kuin laudalla on ruutuja
 const TONTIN_HINTA = 100;
+const KAIVOKSEN_HINTA = 500;
 const LAUTATYYPIT = ["yksinkertainen", "todenmukainen"];
 const ruutuOk = (r, k) => Number.isInteger(r) && Number.isInteger(k) && r >= 0 && r < 60 && k >= 0 && k < 36;
 const uusiSiemen = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999);
@@ -219,6 +220,11 @@ export class Pelihuone extends DurableObject {
       if (g.kaivokset[avain] || g.tontit[avain] !== n.id) return;
       const q = (await this.kartoitetut()).find((x) => x.r === viesti.r && x.k === viesti.k);
       if (!q?.kairaus) return;
+      const v = await this.varat(p.avain);
+      if (v.raha < KAIVOKSEN_HINTA) return;
+      v.raha -= KAIVOKSEN_HINTA;
+      await this.ctx.storage.put("varat:" + p.avain, v);
+      ws.send(JSON.stringify({ tyyppi: "varat", varat: v }));
       g.kaivokset[avain] = { omistaja: n.id, malmi: viesti.malmi, maara: { pieni: 1, keskisuuri: 2, suuri: 3 }[q.kairaus.koko] };
       await this.toimintoTehty(g, `${p.nimi} perusti kaivoksen`);
     } else if (viesti.tyyppi === "lopeta_vuoro" && p.nimi) {
@@ -240,6 +246,21 @@ export class Pelihuone extends DurableObject {
       p.x = x; p.y = y;
       ws.serializeAttachment(p);
       this.lahetaKaikille({ tyyppi: "liikkui", id: p.id, x, y });
+    } else if (viesti.tyyppi === "myy" && p.nimi) {
+      // Malmit myydään pörssin nykyhinnalla (koko varasto kerralla). Ei vaadi omaa vuoroa.
+      if (!(viesti.malmi in MALMIHINNAT)) return;
+      const v = await this.varat(p.avain), maara = v[viesti.malmi];
+      if (!(maara > 0)) return;
+      const hinta = (await this.porssi()).hinnat[viesti.malmi].at(-1), summa = hinta * maara;
+      v.raha += summa; v[viesti.malmi] = 0;
+      await this.ctx.storage.put("varat:" + p.avain, v);
+      ws.send(JSON.stringify({ tyyppi: "varat", varat: v }));
+      this.lahetaKaikille({ tyyppi: "myynti", nimi: p.nimi, malmi: viesti.malmi, maara, hinta, summa });
+    } else if (viesti.tyyppi === "nollaa_porssi" && p.nimi) {
+      // Pörssi alkuun: vuosi 1 ja malmien alkuhinnat
+      this._porssi = uusiPorssi();
+      await this.ctx.storage.put("porssi", this._porssi);
+      this.lahetaKaikille({ tyyppi: "porssi_nollattu", porssi: this._porssi, nimi: p.nimi });
     } else if (viesti.tyyppi === "vuosi" && p.nimi) {
       await this.vaihdaVuosi();
     } else if (viesti.tyyppi === "arvo_kalliopera" && p.nimi) {

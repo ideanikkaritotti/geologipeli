@@ -28,7 +28,11 @@ function piirraKurssit() {
     if (!h) continue;
     const li = document.createElement("li");
     li.innerHTML = `<span class="kurssinimi">${symboli(m.id)}${m.nimi}</span>
-      <canvas width="128" height="44"></canvas><b></b><span class="kurssimuutos"></span>`;
+      <canvas width="128" height="44"></canvas><b></b><span class="kurssimuutos"></span>
+      <button class="myynappi" type="button" data-id="${m.id}">Myy</button>`;
+    li.querySelector(".myynappi").addEventListener("click", () => {
+      if (ws?.readyState === 1 && (varat[m.id] || 0) > 0) ws.send(JSON.stringify({ tyyppi: "myy", malmi: m.id }));
+    });
     const cv = li.querySelector("canvas"), arvot = h.slice(-VIIVAN_VUODET);
     const naytaVuosi = (i) => {     // i = indeksi arvoissa, -1 = nykyhetki
       const j = i < 0 ? arvot.length - 1 : i;
@@ -54,7 +58,43 @@ function piirraKurssit() {
     naytaVuosi(-1);
     lista.appendChild(li);
   }
+  paivitaMyyntinapit();
 }
+
+// Myy-napit: myy koko varaston pörssin nykyhinnalla. Pois käytöstä, jos malmia ei ole tai vuodenvaihde on kesken.
+function paivitaMyyntinapit() {
+  if (!porssi) return;
+  for (const nappi of document.querySelectorAll("#kurssilista .myynappi")) {
+    const id = nappi.dataset.id, maara = varat[id] || 0, hinta = porssi.hinnat[id]?.at(-1) || 0;
+    nappi.textContent = maara > 0 ? `Myy ${maara}` : "Myy";
+    nappi.disabled = maara <= 0 || animaatioKaynnissa;
+    nappi.title = maara > 0 ? `Myy ${maara} kpl à ${euroa(hinta)} = ${euroa(maara * hinta)}` : "Sinulla ei ole tätä malmia";
+  }
+}
+
+// Pörssin nollaus: keskeneräinen vuodenvaihde keskeytetään, ettei se palauta vanhoja kursseja
+function nollaaPorssiNakyma(pr) {
+  if (animaatioKaynnissa) {
+    cancelAnimationFrame(vuodenvaihde.kehys);
+    animaatioKaynnissa = false;
+    $("galton").hidden = true;
+    $("vuosinappi").disabled = false;
+  }
+  asetaPorssi(pr);
+}
+
+$("nollaaporssi").addEventListener("click", function () {
+  // kaksi painallusta: ensimmäinen kysyy varmistuksen
+  if (ws?.readyState !== 1) return;
+  if (!this.classList.contains("varmista")) {
+    this.classList.add("varmista"); this.textContent = "Varmasti?";
+    clearTimeout(this.ajastin);
+    this.ajastin = setTimeout(() => { this.classList.remove("varmista"); this.textContent = "Nollaa"; }, 3000);
+    return;
+  }
+  clearTimeout(this.ajastin); this.classList.remove("varmista"); this.textContent = "Nollaa";
+  ws.send(JSON.stringify({ tyyppi: "nollaa_porssi" }));
+});
 
 function piirraKurssiviiva(cv, arvot, vari, valittu = -1) {
   // piirtotarkkuus näkyvän koon mukaan (puhelimella viiva on leveämpi)
